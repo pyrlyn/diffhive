@@ -112,3 +112,31 @@ provider actions remain disabled; no fake commit history, checks detail,
 GitHub line anchors, approval or remote action is created. Other control-sheet
 atoms/combinations are visual requirements when their actual features arrive,
 not nonfunctional placeholders.
+
+## Cloud build evidence
+
+Reviewed source commit `d7d39fb8ed22e5ba0b119733637290b707971ea4`
+was exported as a Git archive and built in an isolated Linux cloud scratch
+environment on 2026-12-04, without building on the owner's Mac. Official
+Gradle 9.7.0 (verified SHA-256) and Temurin JDK 21.0.13.1+2 (verified
+SHA-256), isolated Gradle cache and Java Preferences root:
+
+```text
+gradle :desktop:jvmTest :desktop:compileKotlinJvm --no-daemon --console=plain
+BUILD SUCCESSFUL in 1m 59s
+11 actionable tasks: 11 executed
+DesktopStyleTest       5 tests
+LocalPreferencesTest   1 test
+ReviewNavigationTest   8 tests
+WindowAppearanceTest   8 tests
+WorkspaceTest          6 tests
+Total                 28 tests, 0 failures, 0 errors, 0 skipped
+```
+
+An independent direct Kotlin 2.4.21/JUnit4 run also passed 28 tests.
+This proves Linux JVM/Compose compilation and the state/persistence tests;
+it does not establish actual host GUI parity. The cloud host lacks Xvfb;
+an isolated non-root authenticated dummy Xorg attempt failed to establish
+local/Unix listening sockets, so the fixture window was not launched or
+screenshotted. No privilege or socket bypass was used. The hosted private
+GitHub Actions matrix remains blocked at job startup by organization billing.
