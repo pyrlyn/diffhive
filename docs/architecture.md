@@ -28,3 +28,13 @@ Diffhive is its own cross-platform, local-first review workbench, not a Shepherd
 8. #9 Additional provider and release preparation.
 
 Each task moves only after independent passing verification. This repo is private; public release and licensing choices remain owner decisions. No feature in the prototype should be mistaken for a working hosted integration.
+
+## Platform-adaptive presentation
+
+The approved macOS direction is bright porcelain: floating rounded panels, airy rail, restrained #2F6BFF blue. The semantic tokens and responsive workbench are shared; Windows uses tighter, flatter Fluent-inspired surfaces and a darker blue, Linux/other use neutral desktop-friendly surfaces. These are Compose adaptations, not native-widget emulation. The normal OS window decorations stay in place; no fake traffic lights or caption buttons. The same data, selection, shortcuts and access paths remain available across platform variants.
+
+Wide mode shows rail, inbox, file list and evidence. Medium mode retains inbox and evidence; compact mode switches between inbox and review, preserving selection. Diff colors have explicit +/− prefixes and status is text, not color alone. Selection uses semantic roles and keyboard navigation is handled by the window. The mockup's conversation, search, actual checks and review submission are intentionally not shown as if implemented: fixture scope remains unchanged. Windows/Linux visual validation and true accessibility audits remain later work.
+
+The shared semantic token structure is host-independent; the desktop host selects one profile at its adapter. A future Web renderer can provide its own profile and responsive navigation, use system/browser typography, and omit native window chrome while retaining common interaction and state. No Web target or browser compatibility is claimed by the current Desktop preview.
+
+UI font choice is platform-specific: use installed SF Pro Text/SF Pro on macOS or Segoe UI Variable Text/Segoe UI on Windows when available; otherwise use Compose’s platform default resolver. Linux uses the system/fontconfig default. No Apple/Microsoft fonts are bundled; code retains a platform monospace family. Web will use the browser system-ui fallback. Actual glyph and scaling validation on all hosts is still required.
