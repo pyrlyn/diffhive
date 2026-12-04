@@ -20,7 +20,7 @@ choose its own responsive navigation without native window chrome.
   A narrow viewport may hide the board temporarily but must not rewrite the
   stored preference. A single explicit action and matching key command change
   mode; reopening restores exactly that preference.
-- `ReviewViewPreferencesCodec` defines a tiny versioned single-value record,
+- `ReviewViewPreferencesCodec` defines a tiny versioned local preference record (v2 includes window material, migrates v1 layout),
   with safe fallback for missing/malformed/unknown versions. It deliberately
   persists no review IDs, account data, code, credentials or remote actions.
   A later local preferences store must read this at app launch and write only
@@ -59,3 +59,36 @@ responsive behavior, persisted mode across real stop/start, no visible fake
 controls, and native window behavior. No local test execution was run on this
 source-only patch while disk was below the 25 GiB guard. Hosted CI remains
 blocked by the organization's billing issue.
+
+
+## Optional window transparency (Settings)
+
+The same application preference is available on every Desktop host:
+`SYSTEM` (follow detected OS preference), `OPAQUE`, `TRANSLUCENT`.
+It changes the app's chrome only. The reader, diff lines, comments, checks,
+menus and other reading surfaces remain solid and legible. It never modifies
+global OS transparency, compositor, theme or accessibility settings.
+
+`WindowMaterialCapabilities` is a host adapter contract, not asserted support.
+A host reports proven backdrop availability, whether reduced transparency or
+high-contrast accessibility requires opaque chrome, and actual system material
+preference. Unknown capability or accessibility is conservative opaque; a
+failed activation reports unavailable and re-resolves. Explicit opaque wins.
+Explicit translucent is a request, not a way to override accessibility or an
+unsupported compositor; System also requires detected system preference.
+The preference record persists the user's request, not the effective result,
+so moving monitors or changing environment will not destroy their choice.
+Settings should explain the effective fallback reason and keep the local
+selection unchanged.
+
+| Host | Future adapter and honest acceptance gate |
+|---|---|
+| macOS | Liquid Glass-inspired/native material only if the supported host API truly applies a backdrop; ordinary native window and opaque fallback otherwise. Test Reduce Transparency and Increase Contrast enabled, disabled, and unknown, actual visual material and restore across restarts. |
+| Windows | Consider existing Fluent WindowsFrame/DWM Mica or Acrylic only on supported Windows, with high-contrast/transparency settings and native frame fallback. Real Win11 host must prove actual applied material, resizing, Snap Layouts and controls; older/failed DWM stays opaque. |
+| Linux | GNOME/Adwaita restraint; compositor-specific support only after real detection and proof on intended Wayland/X11 configurations. Unknown compositor/accessibility remains opaque; no simulated system support. |
+| Reader | Across all modes and platforms, code/diff and evidence surfaces remain solid, contrast/focus/selection and keyboard behavior unchanged; avoid placing critical text on the translucent wallpaper. |
+
+Pure tests cover all 81 mode/capability/accessibility/system combinations,
+fallback reasons, v1 migration, v2 round trip and noninterference with review
+navigation. Actual Settings UI, persistence adapter and native backdrop
+activation are not part of this source-only patch and have not been tested.

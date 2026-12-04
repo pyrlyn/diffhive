@@ -80,6 +80,9 @@ data class Workspace(
 
     fun toggleBoard(): Workspace = copy(viewPreferences = viewPreferences.toggled())
 
+    fun changeWindowMaterial(preference: WindowMaterialPreference): Workspace =
+        copy(viewPreferences = viewPreferences.copy(windowMaterial = preference))
+
     fun restoreViewPreferences(preferences: ReviewViewPreferences): Workspace =
         copy(viewPreferences = preferences)
 

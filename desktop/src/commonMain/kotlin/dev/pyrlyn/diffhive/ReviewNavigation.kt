@@ -8,6 +8,7 @@ enum class ReviewViewMode { BOARD_AND_READER, READER_ONLY }
 
 data class ReviewViewPreferences(
     val mode: ReviewViewMode = ReviewViewMode.BOARD_AND_READER,
+    val windowMaterial: WindowMaterialPreference = WindowMaterialPreference.SYSTEM,
 ) {
     fun toggled(): ReviewViewPreferences = copy(
         mode = when (mode) {
@@ -24,14 +25,38 @@ data class ReviewViewPreferences(
  * default. It deliberately does not write to storage itself.
  */
 object ReviewViewPreferencesCodec {
-    fun encode(preferences: ReviewViewPreferences): String = when (preferences.mode) {
-        ReviewViewMode.BOARD_AND_READER -> "v1:board-and-reader"
-        ReviewViewMode.READER_ONLY -> "v1:reader-only"
+    fun encode(preferences: ReviewViewPreferences): String {
+        val mode = when (preferences.mode) {
+            ReviewViewMode.BOARD_AND_READER -> "board-and-reader"
+            ReviewViewMode.READER_ONLY -> "reader-only"
+        }
+        val material = when (preferences.windowMaterial) {
+            WindowMaterialPreference.SYSTEM -> "system"
+            WindowMaterialPreference.OPAQUE -> "opaque"
+            WindowMaterialPreference.TRANSLUCENT -> "translucent"
+        }
+        return "v2:$mode:$material"
     }
 
-    fun decode(stored: String?): ReviewViewPreferences = when (stored) {
-        "v1:reader-only" -> ReviewViewPreferences(ReviewViewMode.READER_ONLY)
-        else -> ReviewViewPreferences()
+    fun decode(stored: String?): ReviewViewPreferences {
+        // The previous single-value record retains its mode, using the new
+        // default for material. Unknown versions never opt into transparency.
+        if (stored == "v1:board-and-reader") return ReviewViewPreferences()
+        if (stored == "v1:reader-only") return ReviewViewPreferences(ReviewViewMode.READER_ONLY)
+        val parts = stored?.split(':') ?: return ReviewViewPreferences()
+        if (parts.size != 3 || parts[0] != "v2") return ReviewViewPreferences()
+        val mode = when (parts[1]) {
+            "board-and-reader" -> ReviewViewMode.BOARD_AND_READER
+            "reader-only" -> ReviewViewMode.READER_ONLY
+            else -> return ReviewViewPreferences()
+        }
+        val material = when (parts[2]) {
+            "system" -> WindowMaterialPreference.SYSTEM
+            "opaque" -> WindowMaterialPreference.OPAQUE
+            "translucent" -> WindowMaterialPreference.TRANSLUCENT
+            else -> return ReviewViewPreferences()
+        }
+        return ReviewViewPreferences(mode, material)
     }
 }
 
