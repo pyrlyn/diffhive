@@ -44,6 +44,7 @@ class DesktopStyleTest {
         assertEquals("Segoe UI", preferredUiFont(DesktopHost.WINDOWS, listOf("Arial", "Segoe UI")))
         assertEquals("Segoe UI Variable Text", preferredUiFont(DesktopHost.WINDOWS, listOf("Segoe UI", "Segoe UI Variable Text")))
         assertNull(preferredUiFont(DesktopHost.WINDOWS, listOf("Arial")))
+        assertEquals("Cantarell", preferredUiFont(DesktopHost.LINUX, listOf("Cantarell", "Noto Sans")))
         assertNull(preferredUiFont(DesktopHost.LINUX, listOf("Noto Sans", "DejaVu Sans")))
     }
 

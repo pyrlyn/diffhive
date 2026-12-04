@@ -17,6 +17,7 @@ enum class ResolvedChromeMaterial { OPAQUE, TRANSLUCENT }
 
 enum class WindowMaterialReason {
     USER_OPAQUE,
+    USER_REDUCES_TRANSPARENCY,
     ACCESSIBILITY_REDUCES_TRANSPARENCY,
     ACCESSIBILITY_UNKNOWN,
     BACKDROP_UNAVAILABLE,
@@ -46,12 +47,14 @@ data class WindowMaterialDecision(
 fun resolveWindowMaterial(
     preference: WindowMaterialPreference,
     capabilities: WindowMaterialCapabilities,
+    userReducesTransparency: Boolean = false,
 ): WindowMaterialDecision {
     fun opaque(reason: WindowMaterialReason) = WindowMaterialDecision(ResolvedChromeMaterial.OPAQUE, reason)
     fun translucent(reason: WindowMaterialReason) =
         WindowMaterialDecision(ResolvedChromeMaterial.TRANSLUCENT, reason)
 
     if (preference == WindowMaterialPreference.OPAQUE) return opaque(WindowMaterialReason.USER_OPAQUE)
+    if (userReducesTransparency) return opaque(WindowMaterialReason.USER_REDUCES_TRANSPARENCY)
     when (capabilities.accessibility) {
         TransparencyAccessibility.REDUCE -> return opaque(WindowMaterialReason.ACCESSIBILITY_REDUCES_TRANSPARENCY)
         TransparencyAccessibility.UNKNOWN -> return opaque(WindowMaterialReason.ACCESSIBILITY_UNKNOWN)

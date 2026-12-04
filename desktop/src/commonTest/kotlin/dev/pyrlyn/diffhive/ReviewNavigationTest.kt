@@ -73,6 +73,29 @@ class ReviewNavigationTest {
         assertFalse(last.boardVisible)
     }
 
+    @Test fun searchAndBoardUseTheSameQueue() {
+        val state = demoWorkspace().selectFile(1).toggleBoard()
+        val found = state.changeQuery(" FERN ")
+        assertEquals(listOf(18), found.visible.map { it.key.number })
+        assertEquals(18, found.active?.key?.number)
+        assertEquals(0, found.fileIndex)
+        assertFalse(found.boardVisible)
+        assertEquals(listOf(18), found.boardLanes.flatMap { it.items }.map { it.key.number })
+        assertNull(found.changeQuery("missing fixture").active)
+    }
+
+    @Test fun readerTabSelectionPreservesQueueAndFile() {
+        val state = demoWorkspace().selectFile(1).toggleBoard().toggleViewed()
+        for (tab in ReaderTab.entries) {
+            val changed = state.changeReaderTab(tab)
+            assertEquals(tab, changed.readerTab)
+            assertEquals(state.activeFile, changed.activeFile)
+            assertEquals(state.active, changed.active)
+            assertEquals(state.viewed, changed.viewed)
+            assertFalse(changed.boardVisible)
+        }
+    }
+
     @Test fun emptyFileListNavigationIsStable() {
         val first = demoWorkspace().items.first().copy(files = emptyList())
         val state = Workspace(listOf(first))

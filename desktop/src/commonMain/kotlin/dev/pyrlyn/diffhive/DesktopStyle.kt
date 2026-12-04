@@ -65,7 +65,8 @@ fun preferredUiFont(host: DesktopHost, installed: Collection<String>): String? {
     val candidates = when (host) {
         DesktopHost.MACOS -> listOf("SF Pro Text", "SF Pro")
         DesktopHost.WINDOWS -> listOf("Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI")
-        DesktopHost.LINUX, DesktopHost.OTHER -> emptyList() // fontconfig / OS default
+        DesktopHost.LINUX -> listOf("Cantarell") // GNOME if available, otherwise fontconfig / OS default
+        DesktopHost.OTHER -> emptyList()
     }
     return candidates.firstNotNullOfOrNull { candidate -> installed.firstOrNull { it.equals(candidate, ignoreCase = true) } }
 }

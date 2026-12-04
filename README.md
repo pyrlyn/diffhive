@@ -13,6 +13,17 @@ gradle :desktop:run
 gradle :desktop:jvmTest
 ```
 
-Use Ctrl/Command+J and K to move through the filtered inbox. Select a file and mark it viewed locally.
+Use Ctrl/Command+J and K to move through the filtered review queue,
+Ctrl/Command+Left and Right to navigate files, and Ctrl/Command+I to toggle the board.
+Select a fixture file and mark it viewed locally. The same Kanban/Review Reader
+structure adapts across desktop themes; fixture discussion is explicitly synthetic
+and approval/fetch actions are disabled until a real provider exists.
+
+Settings saves board mode and requested appearance locally in an app-specific
+Java Preferences record. Native translucency is not yet connected, so the
+preview remains opaque even when Translucent is requested. No OS settings are
+modified. The window smoke mode does not touch local preferences.
+
+[Shared reader contract](docs/review-reader-contract.md) · [Shared UI reuse research](docs/shared-ui-reuse.md)
 
 [Roadmap](https://github.com/pyrlyn/diffhive/issues/1) · [Research and architecture](docs/architecture.md)

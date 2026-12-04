@@ -4,7 +4,7 @@ Design direction: one Kanban context + primary review Reader across macOS,
 Windows and Linux. Platform renderers differ in typography, controls, chrome,
 surface/radius/density, not in semantic controls, state, data, command names
 or review workflow. Preserve the approved macOS bright porcelain mood; the
-final hybrid reference images are pending owner approval before visual changes.
+final hybrid reference and control sheets were approved for the source implementation; runtime visual verification is pending.
 The future Web B Nordic Focus renderer can consume the same contracts and
 choose its own responsive navigation without native window chrome.
 
@@ -20,12 +20,13 @@ choose its own responsive navigation without native window chrome.
   A narrow viewport may hide the board temporarily but must not rewrite the
   stored preference. A single explicit action and matching key command change
   mode; reopening restores exactly that preference.
-- `ReviewViewPreferencesCodec` defines a tiny versioned local preference record (v2 includes window material, migrates v1 layout),
+- `ReviewViewPreferencesCodec` defines a tiny versioned local preference record (v3 includes app reduce-transparency, migrates v1 layout and v2 material),
   with safe fallback for missing/malformed/unknown versions. It deliberately
   persists no review IDs, account data, code, credentials or remote actions.
-  A later local preferences store must read this at app launch and write only
-  after explicit mode changes. This patch includes the model/round-trip tests,
-  not a disk adapter, and makes no claim of actual restart persistence.
+  The JVM app-owned Java Preferences adapter reads it on launch and writes only
+  after explicit preference changes; the smoke path never touches storage.
+  A unique disposable test node is provided for independent store-instance
+  testing. Actual restart persistence remains unverified until tests run.
 - Reader navigation stays inside the same filter and queue order; previous/next
   review resets file selection, previous/next file clamps to the current
   review; no wrapping, no implicit viewed mark, no remote state changes.
@@ -51,13 +52,12 @@ verified on Windows 11; platform fonts are app-scoped and have fallback.
 
 ## Verification
 
-Common tests exercise one-item/empty/multi-item/filtered navigation, check-lane
+Common tests exercise one-item/empty/multi-item/filtered/search navigation, check-lane
 partition, viewport-independent explicit mode transitions, revision-scoped
 viewed state and preference record round trip/fallback. Later actual-host
 tests must verify equivalent focus order, labels, shortcuts, selection,
 responsive behavior, persisted mode across real stop/start, no visible fake
-controls, and native window behavior. No local test execution was run on this
-source-only patch while disk was below the 25 GiB guard. Hosted CI remains
+controls, and native window behavior. No local Mac test execution was run on this source-only patch while disk was below the 25 GiB guard. Hosted CI remains
 blocked by the organization's billing issue.
 
 
@@ -65,7 +65,7 @@ blocked by the organization's billing issue.
 
 The same application preference is available on every Desktop host:
 `SYSTEM` (follow detected OS preference), `OPAQUE`, `TRANSLUCENT`.
-It changes the app's chrome only. The reader, diff lines, comments, checks,
+It requests a change to the app's chrome only when a real capability adapter is available. The reader, diff lines, comments, checks,
 menus and other reading surfaces remain solid and legible. It never modifies
 global OS transparency, compositor, theme or accessibility settings.
 
@@ -76,7 +76,7 @@ preference. Unknown capability or accessibility is conservative opaque; a
 failed activation reports unavailable and re-resolves. Explicit opaque wins.
 Explicit translucent is a request, not a way to override accessibility or an
 unsupported compositor; System also requires detected system preference.
-The preference record persists the user's request, not the effective result,
+The app Reduce Transparency checkbox is a local override, not an OS setting. The preference record persists the user's request, not the effective result,
 so moving monitors or changing environment will not destroy their choice.
 Settings should explain the effective fallback reason and keep the local
 selection unchanged.
@@ -89,6 +89,26 @@ selection unchanged.
 | Reader | Across all modes and platforms, code/diff and evidence surfaces remain solid, contrast/focus/selection and keyboard behavior unchanged; avoid placing critical text on the translucent wallpaper. |
 
 Pure tests cover all 81 mode/capability/accessibility/system combinations,
-fallback reasons, v1 migration, v2 round trip and noninterference with review
-navigation. Actual Settings UI, persistence adapter and native backdrop
-activation are not part of this source-only patch and have not been tested.
+app reduction override, fallback reasons, v1/v2 migration, v3 round trip and
+noninterference with review navigation. Settings UI and JVM persistence adapter
+are now implemented in source, but not yet runtime-verified. Native backdrop
+activation is intentionally absent and the actual window is opaque.
+
+## Approved control source implementation
+
+The shared JVM control renderer provides the same semantic action, selection,
+radio, checkbox, segmented choice, search and status contracts on all hosts.
+It changes control corner metrics, selected/tab/focus/hover/pressed/disabled
+appearance, and type according to host. SF Pro and Segoe are used if installed;
+GNOME Cantarell if installed, otherwise the platform resolver. Semantic status
+uses explicit labels and not color alone. Native window decorations remain
+the OS's; no fake caption buttons. Shared package dependencies remain absent.
+
+Common fixture UI includes a collapsible horizontal board, main reader with
+file outline and inline row-marked synthetic note, discussion/file/check tabs,
+local search, review/file navigation, and app Settings. Small window height
+temporarily hides the board without writing the preference. Unavailable
+provider actions remain disabled; no fake commit history, checks detail,
+GitHub line anchors, approval or remote action is created. Other control-sheet
+atoms/combinations are visual requirements when their actual features arrive,
+not nonfunctional placeholders.

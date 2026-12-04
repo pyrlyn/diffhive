@@ -68,18 +68,29 @@ class WindowAppearanceTest {
                     }
     }
 
-    @Test fun codecMigratesV1AndRoundTripsEveryV2Combination() {
+    @Test fun codecMigratesV1V2AndRoundTripsEveryV3Combination() {
         assertEquals(ReviewViewPreferences(), ReviewViewPreferencesCodec.decode("v1:board-and-reader"))
         assertEquals(ReviewViewPreferences(ReviewViewMode.READER_ONLY),
             ReviewViewPreferencesCodec.decode("v1:reader-only"))
-        for (mode in ReviewViewMode.entries) for (material in WindowMaterialPreference.entries) {
-            val expected = ReviewViewPreferences(mode, material)
+        assertEquals(ReviewViewPreferences(ReviewViewMode.READER_ONLY, WindowMaterialPreference.TRANSLUCENT),
+            ReviewViewPreferencesCodec.decode("v2:reader-only:translucent"))
+        for (mode in ReviewViewMode.entries) for (material in WindowMaterialPreference.entries) for (reduced in listOf(false, true)) {
+            val expected = ReviewViewPreferences(mode, material, reduced)
             assertEquals(expected, ReviewViewPreferencesCodec.decode(ReviewViewPreferencesCodec.encode(expected)))
         }
         for (bad in listOf("v2:reader-only", "v2:unknown:translucent", "v2:reader-only:invalid",
-            "v2:reader-only:translucent:extra", "v3:reader-only:translucent")) {
+            "v2:reader-only:translucent:extra", "v3:reader-only:translucent", "v3:reader-only:translucent:no")) {
             assertEquals(ReviewViewPreferences(), ReviewViewPreferencesCodec.decode(bad))
         }
+    }
+
+    @Test fun appReduceTransparencyIsIndependentAndAlwaysOpaque() {
+        val state = demoWorkspace().changeWindowMaterial(WindowMaterialPreference.TRANSLUCENT)
+        val changed = state.changeReducedTransparency(true)
+        assertEquals(WindowMaterialPreference.TRANSLUCENT, changed.viewPreferences.windowMaterial)
+        assertEquals(state.active, changed.active)
+        assertEquals(WindowMaterialDecision(ResolvedChromeMaterial.OPAQUE, WindowMaterialReason.USER_REDUCES_TRANSPARENCY),
+            resolveWindowMaterial(WindowMaterialPreference.TRANSLUCENT, available, userReducesTransparency = true))
     }
 
     @Test fun changingAppearanceDoesNotMutateReviewOrMode() {

@@ -9,6 +9,7 @@ enum class ReviewViewMode { BOARD_AND_READER, READER_ONLY }
 data class ReviewViewPreferences(
     val mode: ReviewViewMode = ReviewViewMode.BOARD_AND_READER,
     val windowMaterial: WindowMaterialPreference = WindowMaterialPreference.SYSTEM,
+    val reduceTransparency: Boolean = false,
 ) {
     fun toggled(): ReviewViewPreferences = copy(
         mode = when (mode) {
@@ -35,7 +36,8 @@ object ReviewViewPreferencesCodec {
             WindowMaterialPreference.OPAQUE -> "opaque"
             WindowMaterialPreference.TRANSLUCENT -> "translucent"
         }
-        return "v2:$mode:$material"
+        val reduced = if (preferences.reduceTransparency) "reduce" else "auto"
+        return "v3:$mode:$material:$reduced"
     }
 
     fun decode(stored: String?): ReviewViewPreferences {
@@ -44,7 +46,7 @@ object ReviewViewPreferencesCodec {
         if (stored == "v1:board-and-reader") return ReviewViewPreferences()
         if (stored == "v1:reader-only") return ReviewViewPreferences(ReviewViewMode.READER_ONLY)
         val parts = stored?.split(':') ?: return ReviewViewPreferences()
-        if (parts.size != 3 || parts[0] != "v2") return ReviewViewPreferences()
+        if (!((parts.size == 3 && parts[0] == "v2") || (parts.size == 4 && parts[0] == "v3"))) return ReviewViewPreferences()
         val mode = when (parts[1]) {
             "board-and-reader" -> ReviewViewMode.BOARD_AND_READER
             "reader-only" -> ReviewViewMode.READER_ONLY
@@ -56,7 +58,12 @@ object ReviewViewPreferencesCodec {
             "translucent" -> WindowMaterialPreference.TRANSLUCENT
             else -> return ReviewViewPreferences()
         }
-        return ReviewViewPreferences(mode, material)
+        val reduced = if (parts.size == 3) false else when (parts[3]) {
+            "auto" -> false
+            "reduce" -> true
+            else -> return ReviewViewPreferences()
+        }
+        return ReviewViewPreferences(mode, material, reduced)
     }
 }
 
@@ -81,3 +88,6 @@ enum class ReaderMove {
     PREVIOUS_FILE,
     NEXT_FILE,
 }
+
+/** Same reader tabs and state transitions in every renderer. */
+enum class ReaderTab { REVIEW, FILES, CHECKS, DISCUSSION }

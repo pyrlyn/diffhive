@@ -14,6 +14,9 @@ enum class DiffKind { CONTEXT, ADDED, REMOVED }
 
 data class DiffLine(val kind: DiffKind, val text: String)
 data class ReviewFile(val path: String, val lines: List<DiffLine>)
+
+/** Offline fixture evidence; rowIndex is a display-row index, NOT a provider line anchor. */
+data class ReaderNote(val filePath: String, val rowIndex: Int, val author: String, val body: String)
 data class ReviewItem(
     val key: ReviewKey,
     val revision: String,
@@ -22,6 +25,7 @@ data class ReviewItem(
     val summary: String,
     val checks: CheckState,
     val files: List<ReviewFile>,
+    val notes: List<ReaderNote> = emptyList(),
 )
 
 data class RevisionKey(val key: ReviewKey, val revision: String, val path: String)
@@ -35,14 +39,19 @@ data class Workspace(
     val fileIndex: Int = 0,
     val viewed: Set<RevisionKey> = emptySet(),
     val viewPreferences: ReviewViewPreferences = ReviewViewPreferences(),
+    val readerTab: ReaderTab = ReaderTab.REVIEW,
+    val query: String = "",
 ) {
     val visible: List<ReviewItem>
-        get() = items.filter {
-            when (filter) {
+        get() = items.filter { item ->
+            val matchesFilter = when (filter) {
                 InboxFilter.ALL -> true
-                InboxFilter.PASSING -> it.checks == CheckState.PASSING
-                InboxFilter.ATTENTION -> it.checks != CheckState.PASSING
+                InboxFilter.PASSING -> item.checks == CheckState.PASSING
+                InboxFilter.ATTENTION -> item.checks != CheckState.PASSING
             }
+            val term = query.trim()
+            matchesFilter && (term.isEmpty() || item.title.contains(term, ignoreCase = true) ||
+                item.key.display.contains(term, ignoreCase = true) || item.author.contains(term, ignoreCase = true))
         }
     /** Board and reader share a single filtered queue; grouping is presentation only. */
     val boardLanes: List<ReviewLane>
@@ -67,6 +76,12 @@ data class Workspace(
         return if (filtered.active != null) filtered else filtered.copy(selected = filtered.visible.firstOrNull()?.key, fileIndex = 0)
     }
 
+    fun changeQuery(next: String): Workspace {
+        val filtered = copy(query = next)
+        return if (filtered.active != null) filtered
+            else filtered.copy(selected = filtered.visible.firstOrNull()?.key, fileIndex = 0)
+    }
+
     fun step(direction: Direction): Workspace {
         val options = visible
         if (options.isEmpty()) return this
@@ -82,6 +97,11 @@ data class Workspace(
 
     fun changeWindowMaterial(preference: WindowMaterialPreference): Workspace =
         copy(viewPreferences = viewPreferences.copy(windowMaterial = preference))
+
+    fun changeReducedTransparency(enabled: Boolean): Workspace =
+        copy(viewPreferences = viewPreferences.copy(reduceTransparency = enabled))
+
+    fun changeReaderTab(tab: ReaderTab): Workspace = copy(readerTab = tab)
 
     fun restoreViewPreferences(preferences: ReviewViewPreferences): Workspace =
         copy(viewPreferences = preferences)
@@ -126,6 +146,9 @@ fun demoWorkspace() = Workspace(listOf(
                 DiffLine(DiffKind.ADDED, "    assertEquals(previous, refreshed.selected)"),
                 DiffLine(DiffKind.ADDED, "}"),
             )),
+        ),
+        notes = listOf(
+            ReaderNote("src/Workspace.kt", 2, "riley", "Preserving the selected item also keeps keyboard navigation predictable."),
         ),
     ),
     ReviewItem(
