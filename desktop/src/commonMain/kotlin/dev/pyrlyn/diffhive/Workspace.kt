@@ -34,6 +34,7 @@ data class Workspace(
     val selected: ReviewKey? = items.firstOrNull()?.key,
     val fileIndex: Int = 0,
     val viewed: Set<RevisionKey> = emptySet(),
+    val viewPreferences: ReviewViewPreferences = ReviewViewPreferences(),
 ) {
     val visible: List<ReviewItem>
         get() = items.filter {
@@ -43,6 +44,14 @@ data class Workspace(
                 InboxFilter.ATTENTION -> it.checks != CheckState.PASSING
             }
         }
+    /** Board and reader share a single filtered queue; grouping is presentation only. */
+    val boardLanes: List<ReviewLane>
+        get() {
+            val filtered = visible.groupBy { it.checks }
+            return CheckLane.entries.map { lane -> ReviewLane(lane, filtered[lane.evidence].orEmpty()) }
+        }
+
+    val boardVisible: Boolean get() = viewPreferences.mode == ReviewViewMode.BOARD_AND_READER
     val active: ReviewItem? get() = visible.firstOrNull { it.key == selected }
     val activeFile: ReviewFile? get() = active?.files?.getOrNull(fileIndex)
     val isViewed: Boolean get() = activeRevisionKey()?.let { it in viewed } ?: false
@@ -68,6 +77,26 @@ data class Workspace(
 
     fun selectFile(index: Int): Workspace =
         if (active?.files?.indices?.contains(index) == true) copy(fileIndex = index) else this
+
+    fun toggleBoard(): Workspace = copy(viewPreferences = viewPreferences.toggled())
+
+    fun restoreViewPreferences(preferences: ReviewViewPreferences): Workspace =
+        copy(viewPreferences = preferences)
+
+    /** Reader navigation does not move the board, change filters, wrap or mark files viewed. */
+    fun moveReader(move: ReaderMove): Workspace = when (move) {
+        ReaderMove.PREVIOUS_REVIEW -> step(Direction.PREVIOUS)
+        ReaderMove.NEXT_REVIEW -> step(Direction.NEXT)
+        ReaderMove.PREVIOUS_FILE -> stepFile(Direction.PREVIOUS)
+        ReaderMove.NEXT_FILE -> stepFile(Direction.NEXT)
+    }
+
+    private fun stepFile(direction: Direction): Workspace {
+        val files = active?.files.orEmpty()
+        if (files.isEmpty() || fileIndex !in files.indices) return this
+        val delta = if (direction == Direction.NEXT) 1 else -1
+        return selectFile((fileIndex + delta).coerceIn(files.indices))
+    }
 
     fun toggleViewed(): Workspace {
         val entry = activeRevisionKey() ?: return this
