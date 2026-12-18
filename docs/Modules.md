@@ -1,0 +1,141 @@
+---
+title: Modules
+tags:
+  - diffhive
+  - module
+---
+
+# Modules
+
+The Gradle build has one module, `:desktop` ([`desktop/`](../desktop)). It is a Kotlin
+Multiplatform module with a single JVM target. The code is split into a platform-independent
+source set that holds the state and rules, and a JVM source set that holds the Compose UI and
+local storage. Everything is in the package `dev.pyrlyn.diffhive`.
+
+```mermaid
+flowchart LR
+    subgraph commonMain
+        W[Workspace]
+        N[ReviewNavigation]
+        A[WindowAppearance]
+        S[DesktopStyle]
+    end
+    subgraph jvmMain
+        M[Main]
+        C[SharedControls]
+        P[LocalPreferences]
+    end
+    M -- "user action calls a Workspace method" --> W
+    W -- "new immutable Workspace" --> M
+    M --> C
+    M -- "read on launch, write on preference change" --> P
+    P -- "encode / decode" --> N
+    W --> N
+    M --> A
+    M --> S
+    C --> S
+```
+
+## commonMain: state and rules
+
+Path: [`desktop/src/commonMain/kotlin/dev/pyrlyn/diffhive/`](../desktop/src/commonMain/kotlin/dev/pyrlyn/diffhive).
+Depends on the Compose runtime, foundation and Material 3 artifacts declared in the build file;
+the code in this source set is plain Kotlin data classes, enums and functions.
+
+### Workspace.kt
+
+The domain model and the whole application state.
+
+- `ReviewKey`: identity of a review. It includes host and account as well as owner, repository
+  and number, so state cannot leak between accounts.
+- `ReviewItem`, `ReviewFile`, `DiffLine`, `ReaderNote`: a review, its files, diff rows and
+  fixture notes. `ReaderNote.rowIndex` is a display row, not a provider line anchor.
+- `RevisionKey`: review key, revision and file path. The set of viewed files is keyed by it, so a
+  viewed mark belongs to one revision.
+- `Workspace`: an immutable data class holding the items, filter, search query, selected review,
+  file index, viewed set, view preferences and reader tab. Every operation (`select`,
+  `changeFilter`, `changeQuery`, `step`, `selectFile`, `moveReader`, `toggleViewed`,
+  `toggleBoard`, `changeWindowMaterial`, `changeReducedTransparency`, `changeReaderTab`,
+  `restoreViewPreferences`) returns a new `Workspace`.
+- `Workspace.visible` is the queue after filter and search. `Workspace.boardLanes` groups the
+  same list by check state, so the board and the reader always show the same queue.
+- `demoWorkspace()`: the three synthetic reviews the preview shows.
+
+Navigation clamps at both ends and does not wrap. Moving to another review resets the file index
+to 0. Changing the filter or the query keeps the selection when it is still visible and otherwise
+selects the first visible review.
+
+### ReviewNavigation.kt
+
+- `ReviewViewMode` (`BOARD_AND_READER`, `READER_ONLY`) and `ReviewViewPreferences` (mode,
+  requested window material, reduce-transparency flag).
+- `ReviewViewPreferencesCodec`: encodes the preferences as one string of the form
+  `v3:<mode>:<material>:<reduce|auto>` and decodes it. It also reads the older `v1` and `v2`
+  forms. A missing, malformed or unknown record decodes to the defaults.
+- `CheckLane` and `ReviewLane`: the board lanes, in the order failing, pending, unknown, passing.
+- `ReaderMove` and `ReaderTab`: the reader commands and tabs.
+
+### WindowAppearance.kt
+
+`resolveWindowMaterial(preference, capabilities, userReducesTransparency)` is a pure function
+that decides whether the window chrome may be translucent and returns the reason. The order of
+checks is: explicit opaque, the application's reduce-transparency flag, accessibility, backdrop
+support, explicit translucent, system preference. Any unknown input resolves to opaque.
+`WindowMaterialCapabilities` defaults every field to unknown.
+
+### DesktopStyle.kt
+
+- `DesktopHost.fromOsName`: maps the `os.name` value to `MACOS`, `WINDOWS`, `LINUX` or `OTHER`.
+- `WorkspaceStyle.forHost`: colour, corner, edge and gap tokens per host.
+- `WorkbenchLayout.forWidth`: `FULL` from 1120 dp, `COMPACT` from 760 dp, otherwise `FOCUSED`.
+- `preferredUiFont`: picks the first installed font from a per-host candidate list (SF Pro on
+  macOS, Segoe UI on Windows, Cantarell on Linux) or returns null for the platform default.
+
+## jvmMain: desktop application
+
+Path: [`desktop/src/jvmMain/kotlin/dev/pyrlyn/diffhive/`](../desktop/src/jvmMain/kotlin/dev/pyrlyn/diffhive).
+Depends on `commonMain`, Compose for Desktop for the current operating system and
+`kotlinx-coroutines-swing`.
+
+### Main.kt
+
+The entry point `main` (main class `dev.pyrlyn.diffhive.MainKt`). It detects the host, loads the
+saved preferences, creates the state from `demoWorkspace()`, opens one window with the normal
+operating-system decorations and handles the keyboard shortcuts. The private composables
+`Workbench`, `ReviewBoard`, `Reader`, `Outline`, `FileChips`, `DiffEvidence`, `Discussion`,
+`CheckEvidence` and `SettingsPanel` draw the screen from the current `Workspace` and report
+changes through one `update` function. `update` writes the preferences only when they changed.
+
+With the argument `--window-smoke` the application does not read or write preferences, waits up
+to 10 seconds for the window to show, prints `DIFFHIVE_FIXTURE_WINDOW_SHOWING` and exits.
+
+`SettingsPanel` calls `resolveWindowMaterial` with default (unknown) capabilities, so the
+effective appearance is always opaque.
+
+### SharedControls.kt
+
+The controls used by every screen: `SharedAction` (button), `SharedChoice` (navigation item,
+card, tab, segment or radio), `SharedCheckbox`, `SharedSegments`, `SharedSearch` and
+`SharedStatus`. Their metrics depend on the host. `LocalStyle` and `LocalHost` carry the style
+tokens and the host through the composition.
+
+### LocalPreferences.kt
+
+`PreferenceStore` reads and writes the encoded preference string in a Java Preferences node under
+the key `workspace-view-preferences`. `LocalPreferences` binds it to the user root node
+`/dev/pyrlyn/diffhive`. Only the view preferences are stored: no review data, account data or
+credentials.
+
+## Tests
+
+| Source set | File | Tests |
+| --- | --- | --- |
+| `commonTest` | `WorkspaceTest.kt` | 6 |
+| `commonTest` | `ReviewNavigationTest.kt` | 8 |
+| `commonTest` | `WindowAppearanceTest.kt` | 8 |
+| `commonTest` | `DesktopStyleTest.kt` | 5 |
+| `jvmTest` | `LocalPreferencesTest.kt` | 1 |
+
+The JVM test writes to a uniquely named disposable preferences node and removes it afterwards.
+How to run the tests is in [[Build]]. The rules the tests protect are written down in
+[[review-reader-contract]].
