@@ -1,3 +1,10 @@
+---
+title: Architecture and functional research
+tags:
+  - diffhive
+  - architecture
+---
+
 # Architecture and functional research
 
 ## Product boundary

@@ -27,3 +27,5 @@ modified. The window smoke mode does not touch local preferences.
 [Shared reader contract](docs/review-reader-contract.md) · [Shared UI reuse research](docs/shared-ui-reuse.md)
 
 [Roadmap](https://github.com/pyrlyn/diffhive/issues/1) · [Research and architecture](docs/architecture.md)
+
+[Documentation home](docs/Home.md)
