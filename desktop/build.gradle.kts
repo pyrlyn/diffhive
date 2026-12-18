@@ -24,3 +24,7 @@ compose.desktop {
         mainClass = "dev.pyrlyn.diffhive.MainKt"
     }
 }
+
+dependencies {
+    "jvmTestImplementation"("org.jetbrains.compose.ui:ui-test-junit4:1.12.2")
+}
