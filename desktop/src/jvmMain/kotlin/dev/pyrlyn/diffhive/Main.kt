@@ -58,7 +58,7 @@ private fun platformTypography(font: FontFamily): Typography {
 }
 
 fun main(args: Array<String>) = application {
-    val app = DiffhiveApp(smoke = "--window-smoke" in args)
+    val app = remember { DiffhiveApp(smoke = "--window-smoke" in args) }
     Window(
         onCloseRequest = ::exitApplication,
         title = "Diffhive — Code review (offline preview)",
@@ -77,8 +77,10 @@ fun main(args: Array<String>) = application {
 }
 
 /** Window content and keyboard command routing, shared by the real window and UI tests. */
-internal class DiffhiveApp(internal val smoke: Boolean) {
-    val host = DesktopHost.fromOsName(System.getProperty("os.name", ""))
+internal class DiffhiveApp(
+    internal val smoke: Boolean,
+    private val host: DesktopHost = DesktopHost.fromOsName(System.getProperty("os.name", "")),
+) {
     val tokens = WorkspaceStyle.forHost(host)
     val platformFont = uiFont(host)
     val initial = run {
@@ -101,10 +103,7 @@ internal class DiffhiveApp(internal val smoke: Boolean) {
     fun handleShortcut(event: KeyEvent): Boolean {
         val commandPressed = event.isCtrlPressed || event.isMetaPressed
         if (event.type != KeyEventType.KeyDown || !commandPressed) return false
-        // While the search field edits text, leave Ctrl/Command combinations to it: on macOS
-        // Command+Left/Right move to the line start/end and Control+K deletes to the line end;
-        // on Windows and Linux Ctrl+Left/Right move by word.
-        if (searchFocused) return false
+        if (searchFocused && editsSearchText(event)) return false
         return when (event.key) {
             Key.J -> { update(state.moveReader(ReaderMove.NEXT_REVIEW)); true }
             Key.K -> { update(state.moveReader(ReaderMove.PREVIOUS_REVIEW)); true }
@@ -113,6 +112,17 @@ internal class DiffhiveApp(internal val smoke: Boolean) {
             Key.I -> { update(state.toggleBoard()); true }
             else -> false
         }
+    }
+
+    /**
+     * Ctrl/Command combinations that belong to the focused search field: on macOS Command+Left/Right
+     * move to the line start/end and Control+K deletes to the line end; on Windows and Linux
+     * Ctrl+Left/Right move by word. Every other shortcut keeps working while the query is edited.
+     */
+    private fun editsSearchText(event: KeyEvent): Boolean = when (event.key) {
+        Key.DirectionLeft, Key.DirectionRight -> true
+        Key.K -> host == DesktopHost.MACOS && event.isCtrlPressed
+        else -> false
     }
 
     @Composable

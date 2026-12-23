@@ -23,8 +23,8 @@ import kotlin.test.assertTrue
 
 /**
  * Window shortcuts are handled in the preview pass, before the focused search field sees them.
- * While the search field edits text, Ctrl/Command combinations must reach the text field instead
- * (Command+Left/Right and Control+K edit text on macOS, Ctrl+Left/Right move by word elsewhere).
+ * While the search field edits text, the combinations that edit text must reach it instead
+ * (Command+Left/Right and Control+K on macOS, Ctrl+Left/Right elsewhere); the others keep working.
  */
 @OptIn(ExperimentalTestApi::class)
 class KeyboardShortcutTest {
@@ -65,19 +65,36 @@ class KeyboardShortcutTest {
         onNodeWithContentDescription(search).assertTextContains("workspace")
     }
 
-    @Test fun ctrlKDoesNotChangeReviewWhileSearchIsFocused() = runComposeUiTest {
-        val app = DiffhiveApp(smoke = true)
+    @Test fun controlKDoesNotChangeReviewWhileSearchIsFocusedOnMacOs() = runComposeUiTest {
+        val app = DiffhiveApp(smoke = true, host = DesktopHost.MACOS)
         setContent {
             Box(Modifier.onPreviewKeyEvent(app::handleShortcut)) { app.ThemedWorkbench() }
         }
         onNodeWithText("Hide board").performClick()
         onNodeWithContentDescription(search).pressWith(Key.CtrlLeft, Key.J)
-        val second = app.state.selected
         assertEquals(18, app.state.active?.key?.number)
         onNodeWithContentDescription(search).performClick()
         onNodeWithContentDescription(search).assertIsFocused()
         onNodeWithContentDescription(search).pressWith(Key.CtrlLeft, Key.K)
-        assertEquals(second, app.state.selected, "review changed on Ctrl+K while editing search")
+        assertEquals(18, app.state.active?.key?.number, "review changed on Control+K while editing search")
+        onNodeWithContentDescription(search).pressWith(Key.MetaLeft, Key.K)
+        assertEquals(42, app.state.active?.key?.number, "Command+K stopped working while editing search")
+    }
+
+    @Test fun nonEditingShortcutsKeepWorkingWhileSearchIsFocused() = runComposeUiTest {
+        val app = DiffhiveApp(smoke = true, host = DesktopHost.LINUX)
+        setContent {
+            Box(Modifier.onPreviewKeyEvent(app::handleShortcut)) { app.ThemedWorkbench() }
+        }
+        onNodeWithContentDescription(search).performClick()
+        onNodeWithContentDescription(search).assertIsFocused()
+        onNodeWithContentDescription(search).pressWith(Key.CtrlLeft, Key.J)
+        assertEquals(18, app.state.active?.key?.number)
+        onNodeWithContentDescription(search).pressWith(Key.CtrlLeft, Key.K)
+        assertEquals(42, app.state.active?.key?.number)
+        onNodeWithContentDescription(search).pressWith(Key.CtrlLeft, Key.I)
+        assertFalse(app.state.boardVisible)
+        onNodeWithContentDescription(search).assertIsFocused()
     }
 
     @Test fun shortcutsWorkAgainAfterSearchLosesFocus() = runComposeUiTest {
