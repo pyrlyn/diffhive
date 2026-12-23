@@ -20,7 +20,7 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '9.7.0'
+          gradle-version: '9.9.4'
           cache-disabled: true
       - run: gradle :desktop:jvmTest :desktop:compileKotlinJvm --no-daemon
       - if: runner.os == 'Linux'
