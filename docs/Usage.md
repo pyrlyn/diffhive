@@ -26,6 +26,10 @@ Hold Ctrl or Command with each key.
 Navigation stops at the first and last item; it does not wrap. Moving to another review selects
 its first file. Navigation never marks a file as viewed.
 
+While the search field is focused, the combinations that edit text go to the field instead:
+Ctrl/Command+Left and Right on every system, and Control+K on macOS. The other shortcuts keep
+working, so Ctrl/Command+J moves through the results while you type.
+
 ## The screen
 
 - **Navigation.** Reviews and Settings. In a wide window they are in a side rail, otherwise in a

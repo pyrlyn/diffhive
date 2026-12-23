@@ -99,9 +99,12 @@ Depends on `commonMain`, Compose for Desktop for the current operating system an
 
 ### Main.kt
 
-The entry point `main` (main class `dev.pyrlyn.diffhive.MainKt`). It detects the host, loads the
-saved preferences, creates the state from `demoWorkspace()`, opens one window with the normal
-operating-system decorations and handles the keyboard shortcuts. The private composables
+The entry point `main` (main class `dev.pyrlyn.diffhive.MainKt`) opens one window with the normal
+operating-system decorations and connects it to `DiffhiveApp`. `DiffhiveApp` detects the host,
+loads the saved preferences, creates the state from `demoWorkspace()`, draws the themed content
+and handles the keyboard shortcuts in `handleShortcut`. While the search field is focused,
+`handleShortcut` leaves the combinations that edit text to the field. The UI tests render the same
+class, so they use the same shortcut routing as the window. The private composables
 `Workbench`, `ReviewBoard`, `Reader`, `Outline`, `FileChips`, `DiffEvidence`, `Discussion`,
 `CheckEvidence` and `SettingsPanel` draw the screen from the current `Workspace` and report
 changes through one `update` function. `update` writes the preferences only when they changed.
@@ -116,8 +119,9 @@ effective appearance is always opaque.
 
 The controls used by every screen: `SharedAction` (button), `SharedChoice` (navigation item,
 card, tab, segment or radio), `SharedCheckbox`, `SharedSegments`, `SharedSearch` and
-`SharedStatus`. Their metrics depend on the host. `LocalStyle` and `LocalHost` carry the style
-tokens and the host through the composition.
+`SharedStatus`. `SharedSearch` reports its focus, which the shortcut routing uses. Their
+metrics depend on the host. `LocalStyle` and `LocalHost` carry the style tokens and the host
+through the composition.
 
 ### LocalPreferences.kt
 
@@ -135,7 +139,9 @@ credentials.
 | `commonTest` | `WindowAppearanceTest.kt` | 8 |
 | `commonTest` | `DesktopStyleTest.kt` | 5 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
+| `jvmTest` | `KeyboardShortcutTest.kt` | 6 |
 
-The JVM test writes to a uniquely named disposable preferences node and removes it afterwards.
+`KeyboardShortcutTest` is a headless Compose UI test. `LocalPreferencesTest` writes to a
+uniquely named disposable preferences node and removes it afterwards.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in
 [[review-reader-contract]].
