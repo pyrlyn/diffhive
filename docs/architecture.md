@@ -1,3 +1,10 @@
+---
+title: Architecture and functional research
+tags:
+  - diffhive
+  - architecture
+---
+
 # Architecture and functional research
 
 ## Product boundary
@@ -9,7 +16,7 @@ Diffhive is its own cross-platform, local-first review workbench, not a Shepherd
 ## Modules and decisions
 
 - KMP common domain/state: host/account-qualified identity, revision-specific local viewed state; deterministic immutable transition tests.
-- JVM Desktop adapter: Compose UI, separate platform I/O boundary. Kotlin/Compose 2.4.21/1.12.2, Java 21 and Gradle 9.7.0 per [KMP compatibility](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) and [Compose compatibility](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html).
+- JVM Desktop adapter: Compose UI, separate platform I/O boundary. Kotlin/Compose 2.4.21/1.12.2, Java 21 and Gradle 9.9.4 per [KMP compatibility](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) and [Compose compatibility](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html).
 - Provider adapter next: pagination, rate limits, account isolation, explicit capability discovery; no credentials in app database. Separate read-only operations from explicit writes; no shell interpolation.
 - Diff model next: binary/renamed/truncated file representation, anchors keyed by path, side, line and exact revision. [GitHub review comment contract](https://docs.github.com/en/rest/pulls/comments) identifies commit and diff side/line; do not send stale anchors.
 - SQLite later: offline cache, durable local drafts/outbox, remote-authoritative results. Do not send a draft until user confirms. Ambiguous network results require reconciliation, not blind retries.

@@ -6,7 +6,7 @@ The initial offline preview uses synthetic data only. GitHub integration, persis
 
 ## Run the preview
 
-JDK 21 and Gradle 9.7.0:
+JDK 21 and Gradle 9.9.4:
 
 ```sh
 gradle :desktop:run
@@ -15,6 +15,7 @@ gradle :desktop:jvmTest
 
 Use Ctrl/Command+J and K to move through the filtered review queue,
 Ctrl/Command+Left and Right to navigate files, and Ctrl/Command+I to toggle the board.
+While the search field is focused, the key combinations that edit text stay with the field.
 Select a fixture file and mark it viewed locally. The same Kanban/Review Reader
 structure adapts across desktop themes; fixture discussion is explicitly synthetic
 and approval/fetch actions are disabled until a real provider exists.
@@ -27,3 +28,5 @@ modified. The window smoke mode does not touch local preferences.
 [Shared reader contract](docs/review-reader-contract.md) · [Shared UI reuse research](docs/shared-ui-reuse.md)
 
 [Roadmap](https://github.com/pyrlyn/diffhive/issues/1) · [Research and architecture](docs/architecture.md)
+
+[Documentation home](docs/Home.md)

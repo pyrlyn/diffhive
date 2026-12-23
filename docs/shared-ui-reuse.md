@@ -1,3 +1,10 @@
+---
+title: Shared UI reuse audit
+tags:
+  - diffhive
+  - research
+---
+
 # Shared UI reuse audit (Diffhive)
 
 Research snapshot, 2026-12-04. No shared package, dependency graph, build settings,

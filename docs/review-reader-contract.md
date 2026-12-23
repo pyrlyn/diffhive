@@ -1,3 +1,10 @@
+---
+title: Shared review workbench contract
+tags:
+  - diffhive
+  - spec
+---
+
 # Shared review workbench contract
 
 Design direction: one Kanban context + primary review Reader across macOS,
