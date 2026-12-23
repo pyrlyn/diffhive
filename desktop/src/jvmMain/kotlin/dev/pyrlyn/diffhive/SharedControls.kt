@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
@@ -186,15 +187,28 @@ internal fun <T> SharedSegments(values: List<T>, selected: T, label: (T) -> Stri
 }
 
 @Composable
-internal fun SharedSearch(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, label: String = "Search fixture reviews") {
+internal fun SharedSearch(
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "Search fixture reviews",
+    onFocusChanged: (Boolean) -> Unit = {},
+) {
     val s = workspaceStyle
     val m = metrics(LocalHost.current)
     val shape = RoundedCornerShape(m.radius.dp)
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    // Leaving the composition (for example when Settings replaces Reviews) also drops focus.
+    val focusCallback by rememberUpdatedState(onFocusChanged)
+    DisposableEffect(Unit) {
+        onDispose { focusCallback(false) }
+    }
     BasicTextField(
         value, onChange,
-        modifier = modifier.heightIn(min = m.height.dp).semantics { contentDescription = label },
+        modifier = modifier.heightIn(min = m.height.dp)
+            .onFocusChanged { focusCallback(it.isFocused) }
+            .semantics { contentDescription = label },
         singleLine = true,
         interactionSource = interaction,
         textStyle = LocalTextStyle.current.merge(TextStyle(color = s.text.color, fontSize = 12.sp)),

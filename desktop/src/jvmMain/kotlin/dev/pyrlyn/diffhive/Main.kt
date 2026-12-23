@@ -58,40 +58,75 @@ private fun platformTypography(font: FontFamily): Typography {
 }
 
 fun main(args: Array<String>) = application {
-    val smoke = "--window-smoke" in args
-    val host = DesktopHost.fromOsName(System.getProperty("os.name", ""))
-    val tokens = WorkspaceStyle.forHost(host)
-    val platformFont = remember(host) { uiFont(host) }
-    val initial = remember {
-        if (smoke) Result.success(ReviewViewPreferences())
-        else runCatching { LocalPreferences.read() }
-    }
-    var state by remember { mutableStateOf(demoWorkspace().restoreViewPreferences(initial.getOrDefault(ReviewViewPreferences()))) }
-    var preferencesError by remember { mutableStateOf(initial.isFailure) }
-    var settings by remember { mutableStateOf(false) }
-    fun update(next: Workspace) {
-        val changed = state.viewPreferences != next.viewPreferences
-        state = next
-        if (!smoke && changed) preferencesError = runCatching { LocalPreferences.write(next.viewPreferences) }.isFailure
-    }
+    val app = remember { DiffhiveApp(smoke = "--window-smoke" in args) }
     Window(
         onCloseRequest = ::exitApplication,
         title = "Diffhive — Code review (offline preview)",
         state = rememberWindowState(width = 1240.dp, height = 820.dp),
         // Real system window decorations: no duplicate fake caption buttons.
-        onPreviewKeyEvent = { event ->
-            if (event.type != KeyEventType.KeyDown || !(event.isCtrlPressed || event.isMetaPressed)) false
-            else when (event.key) {
-                Key.J -> { update(state.moveReader(ReaderMove.NEXT_REVIEW)); true }
-                Key.K -> { update(state.moveReader(ReaderMove.PREVIOUS_REVIEW)); true }
-                Key.DirectionRight -> { update(state.moveReader(ReaderMove.NEXT_FILE)); true }
-                Key.DirectionLeft -> { update(state.moveReader(ReaderMove.PREVIOUS_FILE)); true }
-                Key.I -> { update(state.toggleBoard()); true }
-                else -> false
-            }
-        },
+        onPreviewKeyEvent = app::handleShortcut,
     ) {
         val awtWindow = window
+        app.ThemedWorkbench()
+        if (app.smoke) LaunchedEffect(Unit) {
+            withTimeout(10_000) { while (!awtWindow.isShowing) delay(50) }
+            println("DIFFHIVE_FIXTURE_WINDOW_SHOWING")
+            exitApplication()
+        }
+    }
+}
+
+/** Window content and keyboard command routing, shared by the real window and UI tests. */
+internal class DiffhiveApp(
+    internal val smoke: Boolean,
+    private val host: DesktopHost = DesktopHost.fromOsName(System.getProperty("os.name", "")),
+) {
+    val tokens = WorkspaceStyle.forHost(host)
+    val platformFont = uiFont(host)
+    val initial = run {
+        if (smoke) Result.success(ReviewViewPreferences())
+        else runCatching { LocalPreferences.read() }
+    }
+    var state by mutableStateOf(
+        demoWorkspace().restoreViewPreferences(initial.getOrDefault(ReviewViewPreferences())),
+    )
+    var preferencesError by mutableStateOf(initial.isFailure)
+    var settings by mutableStateOf(false)
+    private var searchFocused by mutableStateOf(false)
+
+    private fun update(next: Workspace) {
+        val changed = state.viewPreferences != next.viewPreferences
+        state = next
+        if (!smoke && changed) preferencesError = runCatching { LocalPreferences.write(next.viewPreferences) }.isFailure
+    }
+
+    fun handleShortcut(event: KeyEvent): Boolean {
+        val commandPressed = event.isCtrlPressed || event.isMetaPressed
+        if (event.type != KeyEventType.KeyDown || !commandPressed) return false
+        if (searchFocused && editsSearchText(event)) return false
+        return when (event.key) {
+            Key.J -> { update(state.moveReader(ReaderMove.NEXT_REVIEW)); true }
+            Key.K -> { update(state.moveReader(ReaderMove.PREVIOUS_REVIEW)); true }
+            Key.DirectionRight -> { update(state.moveReader(ReaderMove.NEXT_FILE)); true }
+            Key.DirectionLeft -> { update(state.moveReader(ReaderMove.PREVIOUS_FILE)); true }
+            Key.I -> { update(state.toggleBoard()); true }
+            else -> false
+        }
+    }
+
+    /**
+     * Ctrl/Command combinations that belong to the focused search field: on macOS Command+Left/Right
+     * move to the line start/end and Control+K deletes to the line end; on Windows and Linux
+     * Ctrl+Left/Right move by word. Every other shortcut keeps working while the query is edited.
+     */
+    private fun editsSearchText(event: KeyEvent): Boolean = when (event.key) {
+        Key.DirectionLeft, Key.DirectionRight -> true
+        Key.K -> host == DesktopHost.MACOS && event.isCtrlPressed
+        else -> false
+    }
+
+    @Composable
+    fun ThemedWorkbench() {
         CompositionLocalProvider(LocalStyle provides tokens, LocalHost provides host) {
             MaterialTheme(
                 colorScheme = lightColorScheme(
@@ -105,14 +140,12 @@ fun main(args: Array<String>) = application {
                     medium = RoundedCornerShape(tokens.corner.dp)),
             ) {
                 ProvideTextStyle(LocalTextStyle.current.copy(fontFamily = platformFont)) {
-                    Workbench(state, ::update, settings, { settings = it }, preferencesError)
+                    Workbench(
+                        state, ::update, settings, { settings = it }, preferencesError,
+                        onSearchFocusChanged = { searchFocused = it },
+                    )
                 }
             }
-        }
-        if (smoke) LaunchedEffect(Unit) {
-            withTimeout(10_000) { while (!awtWindow.isShowing) delay(50) }
-            println("DIFFHIVE_FIXTURE_WINDOW_SHOWING")
-            exitApplication()
         }
     }
 }
@@ -131,6 +164,7 @@ private fun Workbench(
     settings: Boolean,
     setSettings: (Boolean) -> Unit,
     preferencesError: Boolean,
+    onSearchFocusChanged: (Boolean) -> Unit,
 ) {
     val s = workspaceStyle
     BoxWithConstraints(Modifier.fillMaxSize().background(s.canvas.color).padding(s.edge.dp)) {
@@ -171,7 +205,10 @@ private fun Workbench(
                         SharedAction(if (state.boardVisible) "Hide board" else "Show board", { update(state.toggleBoard()) })
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SharedSearch(state.query, { update(state.changeQuery(it)) }, Modifier.width(210.dp))
+                        SharedSearch(
+                            state.query, { update(state.changeQuery(it)) }, Modifier.width(210.dp),
+                            onFocusChanged = onSearchFocusChanged,
+                        )
                         SharedSegments(InboxFilter.entries, state.filter, ::filterLabel, { update(state.changeFilter(it)) })
                     }
                     if (state.boardVisible && boardFits) ReviewBoard(state, update)
