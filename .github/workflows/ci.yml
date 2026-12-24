@@ -1,16 +1,51 @@
+# Order: Linux, then macOS and Windows. A failed job stops the rest.
+# A pull request starts this once, when it is opened or marked ready for review; drafts and later
+# pushes start nothing. Comment `/ci` or `run ci` on the pull request to run it for the last commit
+# (ci-command.yml). GitHub does not count such a run on the pull request, so `manual-result` copies
+# its result to the commit.
 name: Foundation
 on:
   pull_request:
+    types: [opened, reopened, ready_for_review]
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
+# A push gets its own group, so every commit on main is tested. A pull request and the manual runs
+# on its branch share a group, so a new run replaces the old one.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.sha || github.event.pull_request.head.label || format('{0}:{1}', github.repository_owner, github.ref_name) }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 jobs:
+  linux:
+    name: desktop (ubuntu-latest)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.4'
+          cache-disabled: true
+      - run: gradle :desktop:jvmTest :desktop:compileKotlinJvm --no-daemon
+      - shell: bash
+        run: |
+          command -v xvfb-run
+          set -o pipefail
+          timeout 160 xvfb-run -a gradle :desktop:run --args=--window-smoke --no-daemon | tee window.log
+          grep -Fx DIFFHIVE_FIXTURE_WINDOW_SHOWING window.log
+
   desktop:
+    needs: [linux]
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -23,10 +58,13 @@ jobs:
           gradle-version: '9.9.4'
           cache-disabled: true
       - run: gradle :desktop:jvmTest :desktop:compileKotlinJvm --no-daemon
-      - if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          command -v xvfb-run
-          set -o pipefail
-          timeout 160 xvfb-run -a gradle :desktop:run --args=--window-smoke --no-daemon | tee window.log
-          grep -Fx DIFFHIVE_FIXTURE_WINDOW_SHOWING window.log
+
+  manual-result:
+    name: manual result
+    needs: [linux, desktop]
+    if: always() && github.event_name == 'workflow_dispatch'
+    permissions:
+      statuses: write
+    uses: pyrlyn/ci/.github/workflows/ci-report.yml@6ef9d2e4bb1b1e1bcd3b33fad962d0de7e29d106
+    with:
+      needs: ${{ toJSON(needs) }}
