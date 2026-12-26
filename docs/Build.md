@@ -56,11 +56,15 @@ There is no lint or formatting task configured.
 ## CI
 
 The workflow `Foundation` in `.github/workflows/ci.yml` runs on pull requests and on pushes to
-`main`, on Ubuntu, macOS and Windows runners, with Temurin JDK 21 and Gradle 9.9.4:
+`main`, on an Ubuntu runner first and, once that passed, on macOS and Windows runners, with
+Temurin JDK 21 and Gradle 9.9.4:
 
 1. `gradle :desktop:jvmTest :desktop:compileKotlinJvm --no-daemon` on all three systems.
 2. On Linux only, the window smoke run under `xvfb-run` with a 160 second timeout. The step
    passes when the output contains the line `DIFFHIVE_FIXTURE_WINDOW_SHOWING`.
+
+A pull request starts it once, when it is opened or marked ready for review. Drafts and later
+pushes start nothing; comment `/ci` on the pull request to run it for the last commit.
 
 Dependency updates are proposed by Renovate ([`renovate.json`](../renovate.json)).
 
