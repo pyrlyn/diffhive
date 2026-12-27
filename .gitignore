@@ -5,3 +5,4 @@
 local.properties
 .obsidian/workspace*.json
 .obsidian/cache
+ci/cue/.deps/
