@@ -1,7 +1,7 @@
 > [!WARNING]
 > **In development.** This project has no stable release yet.
 
-# Diffhive
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg"><img src="assets/logo.svg" width="32" height="32" align="absmiddle" alt=""></picture> Diffhive</h1>
 
 Local-first, keyboard-driven desktop workspace for reviewing pull requests across repositories.
 
