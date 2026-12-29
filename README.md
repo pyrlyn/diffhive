@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="diffhive logo" width="96" height="96">
+  </picture>
+</p>
+
 # Diffhive
 
 Local-first, keyboard-driven desktop workspace for reviewing pull requests across repositories.
