@@ -1,3 +1,6 @@
+> [!WARNING]
+> **In development.** This project has no stable release yet.
+
 # Diffhive
 
 Local-first, keyboard-driven desktop workspace for reviewing pull requests across repositories.
