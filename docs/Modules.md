@@ -19,11 +19,15 @@ flowchart LR
         N[ReviewNavigation]
         A[WindowAppearance]
         S[DesktopStyle]
+        I[Inbox]
+        G[GitHubInbox]
     end
     subgraph jvmMain
         M[Main]
         C[SharedControls]
         P[LocalPreferences]
+        H[GitHubConnection]
+        K[InboxSmoke]
     end
     M -- "user action calls a Workspace method" --> W
     W -- "new immutable Workspace" --> M
@@ -34,12 +38,18 @@ flowchart LR
     M --> A
     M --> S
     C --> S
+    M -- "--inbox-smoke" --> K
+    K --> H
+    H --> G
+    G --> I
+    I -- "refreshed" --> W
 ```
 
 ## commonMain: state and rules
 
 Path: [`desktop/src/commonMain/kotlin/dev/pyrlyn/diffhive/`](../desktop/src/commonMain/kotlin/dev/pyrlyn/diffhive).
-Depends on the Compose runtime, foundation and Material 3 artifacts declared in the build file;
+Depends on the Compose runtime, foundation and Material 3 artifacts and on
+`kotlinx-serialization-json`, declared in the build file;
 the code in this source set is plain Kotlin data classes, enums and functions.
 
 ### Workspace.kt
@@ -74,6 +84,33 @@ selects the first visible review.
   forms. A missing, malformed or unknown record decodes to the defaults.
 - `CheckLane` and `ReviewLane`: the board lanes, in the order failing, pending, unknown, passing.
 - `ReaderMove` and `ReaderTab`: the reader commands and tabs.
+
+### Inbox.kt
+
+What a provider returns, independent of the host.
+
+- `RepositoryRef`: one selected repository, parsed strictly from `owner/name`.
+- `InboxProvider`: reads the open reviews of the selected repositories. It has no write operation.
+- `InboxResult`: either a failure before any repository was read, or the host, the account and one
+  `RepositoryInbox` per repository. A repository is loaded (with a flag when the host has more than
+  was read) or failed; it is never shown as a partial list. `InboxFailure` holds no token and no
+  response text.
+- `Workspace.refreshed`: takes over a result. A failed repository keeps the reviews of the same host
+  and account that were shown before. The selection, the file position and the viewed marks of an
+  unchanged revision stay. The window does not call it yet.
+
+### GitHubInbox.kt
+
+`GitHubInboxProvider` reads the GitHub REST API through `HttpTransport`, whose only operation is GET.
+
+- Each load first asks for the account of the token, because the account is part of `ReviewKey`. An
+  expected account that differs ends the load.
+- Lists are read in pages of 100, up to ten pages per repository. The address of the next page must
+  be below the API root of the host, so the token cannot be sent elsewhere.
+- When GitHub reports an exhausted or secondary rate limit, the load stops and later loads send
+  nothing until the reported time. Nothing is retried by itself.
+- Check state is always unknown and the list of files is empty: reading them belongs to later
+  roadmap tasks.
 
 ### WindowAppearance.kt
 
@@ -130,6 +167,13 @@ the key `workspace-view-preferences`. `LocalPreferences` binds it to the user ro
 `/dev/pyrlyn/diffhive`. Only the view preferences are stored: no review data, account data or
 credentials.
 
+### GitHubConnection.kt and InboxSmoke.kt
+
+`JdkHttpTransport` sends the GET requests with the JDK client and never follows a redirect.
+`GitHubSettings` reads the connection from the `DIFFHIVE_GITHUB_*` environment variables; an error
+names the variable and never its value. `runInboxSmoke` reads the inbox once for `--inbox-smoke`.
+The settings are listed in [[Usage#Read the GitHub inbox once]].
+
 ## Tests
 
 | Source set | File | Tests |
@@ -138,10 +182,14 @@ credentials.
 | `commonTest` | `ReviewNavigationTest.kt` | 8 |
 | `commonTest` | `WindowAppearanceTest.kt` | 8 |
 | `commonTest` | `DesktopStyleTest.kt` | 5 |
+| `commonTest` | `InboxTest.kt` | 5 |
+| `jvmTest` | `GitHubInboxTest.kt` | 14 |
+| `jvmTest` | `GitHubSettingsTest.kt` | 6 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
 | `jvmTest` | `KeyboardShortcutTest.kt` | 6 |
 
 `KeyboardShortcutTest` is a headless Compose UI test. `LocalPreferencesTest` writes to a
-uniquely named disposable preferences node and removes it afterwards.
+uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest` runs the
+provider against an HTTP server on the loopback address; no test reaches the network.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in
 [[review-reader-contract]].

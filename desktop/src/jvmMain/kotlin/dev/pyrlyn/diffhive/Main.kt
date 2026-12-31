@@ -28,6 +28,7 @@ import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import java.awt.GraphicsEnvironment
+import kotlin.system.exitProcess
 
 @OptIn(ExperimentalTextApi::class)
 private fun uiFont(host: DesktopHost): FontFamily {
@@ -57,8 +58,13 @@ private fun platformTypography(font: FontFamily): Typography {
     )
 }
 
-fun main(args: Array<String>) = application {
-    val app = remember { DiffhiveApp(smoke = "--window-smoke" in args) }
+fun main(args: Array<String>) {
+    if ("--inbox-smoke" in args) exitProcess(runInboxSmoke(GitHubSettings.read(System.getenv()), ::println))
+    runWindow(smoke = "--window-smoke" in args)
+}
+
+private fun runWindow(smoke: Boolean) = application {
+    val app = remember { DiffhiveApp(smoke) }
     Window(
         onCloseRequest = ::exitApplication,
         title = "Diffhive — Code review (offline preview)",

@@ -51,8 +51,8 @@ Review tab, the discussion column are shown; narrower windows replace the outlin
 file chips; below 760 dp the disabled "New review" and "Fetch" buttons and the shortcut hint are
 left out.
 
-"New review", "Fetch", "Request changes" and "Approve" are always disabled, because no provider
-exists.
+"New review", "Fetch", "Request changes" and "Approve" are always disabled, because the window is not
+connected to a provider.
 
 ## Viewed state
 
@@ -78,3 +78,25 @@ application keeps working for the session. The decision rules are in
 `gradle :desktop:run --args=--window-smoke` opens the window, prints
 `DIFFHIVE_FIXTURE_WINDOW_SHOWING` once it is showing and exits. This mode does not read or write
 the saved preferences. CI uses it on Linux.
+
+## Read the GitHub inbox once
+
+The window does not use the network. The GitHub inbox behind it can be read once from the command
+line, for example to check that a token sees the selected repositories:
+
+```sh
+DIFFHIVE_GITHUB_TOKEN=... DIFFHIVE_GITHUB_REPOSITORIES=owner/name,owner/other \
+  gradle :desktop:run --args=--inbox-smoke
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `DIFFHIVE_GITHUB_TOKEN` | Required. A token with read access to pull requests. It is sent only to the API of the host and is not stored or printed. |
+| `DIFFHIVE_GITHUB_REPOSITORIES` | Required. The repositories to read, separated by commas. No other repository is requested. |
+| `DIFFHIVE_GITHUB_ACCOUNT` | Optional. The login the token must belong to; with another account nothing is read. |
+| `DIFFHIVE_GITHUB_HOST` | Optional. The name of a GitHub Enterprise Server. The default is `github.com`. |
+
+Only GET requests are sent. The command prints the number of repositories and open pull requests
+and the reason for each repository that failed, but no titles, authors or account names. The exit
+code is 0 when every repository was read, 1 when one failed and 2 when the settings are incomplete.
+Other variables, such as `GITHUB_TOKEN`, are not used.
