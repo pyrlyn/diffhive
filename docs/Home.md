@@ -15,6 +15,7 @@ current code is an offline preview that runs on synthetic data. Start with [[Ove
 - [[Overview]]: what Diffhive is, what the preview does today and what is planned.
 - [[architecture|Architecture and functional research]]: product boundary, module decisions,
   roadmap and platform-adaptive presentation.
+- [[remaining-work|Remaining work]]: open tasks by priority, with links to the issues.
 - [[Modules]]: the Gradle module, its source sets, the main types and how state flows.
 
 ## Contracts and research
