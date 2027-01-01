@@ -26,6 +26,7 @@ flowchart LR
         B[GitHubApi]
         E[GitHubMerge]
         L[LocalDatabase]
+        O[HostConnection]
     end
     subgraph jvmMain
         M[Main]
@@ -52,6 +53,9 @@ flowchart LR
     E --> B
     E -- "checked" --> W
     R -- "open submission" --> T
+    O -- "one adapter per host" --> G
+    O --> R
+    O --> E
     G --> I
     I -- "refreshed" --> W
     I -- "save" --> T
@@ -126,7 +130,8 @@ reader that draws only what is in view.
 
 What a provider returns, independent of the host.
 
-- `RepositoryRef`: one selected repository, parsed strictly from `owner/name`.
+- `RepositoryRef`: one selected repository, parsed strictly from `owner/name`. Only for a host that has
+  them, the owner may be several groups.
 - `InboxProvider`: reads the open reviews of the selected repositories. It has no write operation.
 - `InboxResult`: either a failure before any repository was read, or the host, the account and one
   `RepositoryInbox` per repository. A repository is loaded (with a flag when the host has more than
@@ -135,6 +140,13 @@ What a provider returns, independent of the host.
 - `Workspace.refreshed`: takes over a result. A failed repository keeps the reviews of the same host
   and account that were shown before. The selection, the file position and the viewed marks of an
   unchanged revision stay. The window does not call it yet.
+
+### HostConnection.kt and GitHubHost.kt
+
+`HostConnection` is one account on one host, whatever kind of host it is. It is built from the parts an
+adapter has, `capabilities` says what they can do, and a missing part is refused before anything is
+sent. `connectGitHub` builds it for GitHub. The rules are in [[host-adapters]]. The window does not use it
+yet.
 
 ### GitHubInbox.kt
 
@@ -259,6 +271,8 @@ each system.
 | `jvmTest` | `GitHubSettingsTest.kt` | 6 |
 | `jvmTest` | `GitHubReviewsTest.kt` | 14 |
 | `jvmTest` | `GitHubMergeTest.kt` | 8 |
+| `jvmTest` | `HostContractTest.kt` | 9, for each host in `HostConnectionTest.kt` |
+| `jvmTest` | `HostConnectionTest.kt` | 8 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
 | `jvmTest` | `WorkspaceStoreTest.kt` | 11 |
 | `jvmTest` | `LocalStorageTest.kt` | 9 |
@@ -266,7 +280,7 @@ each system.
 
 `KeyboardShortcutTest` is a headless Compose UI test. `LocalPreferencesTest` writes to a
 uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest`,
-`GitHubReviewsTest` and `GitHubMergeTest` run against an HTTP server on the loopback address; no test reaches the network, and
+`GitHubReviewsTest`, `GitHubMergeTest` and `GitHubContractTest` run against an HTTP server on the loopback address; no test reaches the network, and
 no test writes to a real host.
 The two storage tests work on files in a temporary folder.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in

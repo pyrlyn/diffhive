@@ -65,6 +65,8 @@ class GitHubApi(
 ) {
     private var blockedUntil: Long? = null
 
+    val canWrite: Boolean get() = writer != null
+
     sealed interface Read<out T> {
         class Found<T>(val value: T, internal val next: String? = null) : Read<T>
         class Failed(val failure: InboxFailure) : Read<Nothing>

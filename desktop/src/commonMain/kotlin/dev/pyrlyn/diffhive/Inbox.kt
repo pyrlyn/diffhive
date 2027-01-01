@@ -1,22 +1,33 @@
 package dev.pyrlyn.diffhive
 
-/** One repository the user selected. Nothing outside the selection is ever requested. */
+/**
+ * One repository the user selected. Nothing outside the selection is ever requested. Some hosts nest groups, so [owner]
+ * may have several parts; [HostConnection] keeps such a repository away from a host without them.
+ */
 data class RepositoryRef(val owner: String, val name: String) {
     init {
-        require(owner.isRepositoryPart() && name.isRepositoryPart()) { "Not a repository: expected owner/name" }
+        require(owner.split('/').all { it.isRepositoryPart() } && name.isRepositoryPart()) { "Not a repository: expected owner/name" }
     }
 
     val display: String get() = "$owner/$name"
+
+    val nested: Boolean get() = '/' in owner
 
     /** Hosts treat owner and repository names as case-insensitive. */
     fun isSame(otherOwner: String, otherName: String): Boolean =
         owner.equals(otherOwner, ignoreCase = true) && name.equals(otherName, ignoreCase = true)
 
     companion object {
-        /** Reads `owner/name`; anything else, including path tricks such as `..`, is null. */
-        fun parse(text: String): RepositoryRef? {
+        /**
+         * Reads `owner/name`, and `group/team/name` only with [nestedOwners]. Anything else, including path tricks such
+         * as `..`, is null.
+         */
+        fun parse(text: String, nestedOwners: Boolean = false): RepositoryRef? {
             val parts = text.trim().split('/')
-            return if (parts.size == 2 && parts.all { it.isRepositoryPart() }) RepositoryRef(parts[0], parts[1]) else null
+            val rightSize = if (nestedOwners) parts.size >= 2 else parts.size == 2
+            return if (rightSize && parts.all { it.isRepositoryPart() }) {
+                RepositoryRef(parts.dropLast(1).joinToString("/"), parts.last())
+            } else null
         }
     }
 }
@@ -32,6 +43,9 @@ sealed interface InboxFailure {
     data object NotFound : InboxFailure
     data object Moved : InboxFailure
     data object Unreachable : InboxFailure
+
+    /** This host, or the app's adapter for it, cannot do that. Nothing was sent. */
+    data object Unsupported : InboxFailure
     data class RateLimited(val retryAtEpochSeconds: Long) : InboxFailure
     data class WrongAccount(val expected: String, val actual: String) : InboxFailure
     data class InvalidResponse(val reason: String) : InboxFailure
