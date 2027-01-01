@@ -98,8 +98,8 @@ comment). The packages repo also has tags 0.0.1–0.0.5, but an unpinned or
 unverified tag is not a tested dependency. Prefer a reviewed exact commit
 with read-only checkout, Gradle dependency substitution and explicit missing
 checkout error; do not silently fall back to a Maven repository. Verify
-clean consumer resolution and host prerequisites on ephemeral CI after billing
-is restored, before enabling a new default. No Gradle or local SDK setup was
+clean consumer resolution and host prerequisites in the workflow `Foundation`
+(`.github/workflows/ci.yml`) before enabling a new default. No Gradle or local SDK setup was
 run in this audit.
 
 [Packages exact-main CI](https://github.com/pyrlyn/packages/actions/runs/47158747452):
@@ -121,8 +121,9 @@ these dependencies or bundling assets. No public distribution is authorized.
 
 ## Recommended sequence
 
-1. Keep DH01's existing standalone fixture and verified common model. Billing
-   still blocks the true hosted checks; no merge just on direct compiler evidence.
+1. Keep DH01's existing standalone fixture and verified common model. The
+   workflow `Foundation` checks both on Linux, macOS and Windows; no merge just
+   on direct compiler evidence.
 2. Confirm reuse permission/license status and review package exact SHA, then
    make a small isolated **composite dependency resolution spike** for macOS
    primitives, with pinned checkout, no global shared-library edits. Check

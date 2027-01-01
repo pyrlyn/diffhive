@@ -5,7 +5,7 @@
 
 Local-first, keyboard-driven desktop workspace for reviewing pull requests across repositories.
 
-The initial offline preview uses synthetic data only. GitHub integration, persistent cache, real diff parsing, inline reviews and merge actions are **not implemented**. No network, credentials, AI services or remote writes are used by this preview.
+The initial offline preview uses synthetic data only. The window has no GitHub integration, persistent cache, real diff parsing, inline reviews or merge actions: they are **not implemented**. It uses no network, credentials, AI services or remote writes. The read-only GitHub inbox behind it exists and can be tried [from the command line](docs/Usage.md#read-the-github-inbox-once); the window does not show it yet.
 
 ## Run the preview
 

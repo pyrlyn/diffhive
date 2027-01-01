@@ -13,9 +13,10 @@ mandatory organization rules.
 ## What this repo is
 
 Diffhive is a local-first, keyboard-driven desktop workspace for reviewing pull requests, built
-with Kotlin Multiplatform and Compose for Desktop. The current code is an offline preview on
-synthetic data: no provider, network access, credentials or remote writes exist yet. The build
-has one Gradle module, `:desktop`.
+with Kotlin Multiplatform and Compose for Desktop. The window is an offline preview on synthetic
+data. A read-only GitHub inbox provider exists behind it and is reachable only with
+`--inbox-smoke`; no remote writes and no stored credentials exist. The build has one Gradle
+module, `:desktop`.
 
 | Path | Role |
 | --- | --- |
