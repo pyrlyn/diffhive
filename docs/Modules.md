@@ -22,6 +22,8 @@ flowchart LR
         I[Inbox]
         G[GitHubInbox]
         T[WorkspaceStore]
+        R[GitHubReviews]
+        B[GitHubApi]
         L[LocalDatabase]
     end
     subgraph jvmMain
@@ -44,6 +46,9 @@ flowchart LR
     M -- "--inbox-smoke" --> K
     K --> H
     H --> G
+    G --> B
+    R --> B
+    R -- "open submission" --> T
     G --> I
     I -- "refreshed" --> W
     I -- "save" --> T
@@ -130,14 +135,14 @@ What a provider returns, independent of the host.
 
 ### GitHubInbox.kt
 
-`GitHubInboxProvider` reads the GitHub REST API through `HttpTransport`, whose only operation is GET.
+`GitHubInboxProvider` reads the GitHub REST API through `GitHubApi`. It is built without a writer.
 
 - Each load first asks for the account of the token, because the account is part of `ReviewKey`. An
   expected account that differs ends the load.
 - Lists are read in pages of 100, up to ten pages per repository. The address of the next page must
   be below the API root of the host, so the token cannot be sent elsewhere.
-- When GitHub reports an exhausted or secondary rate limit, the load stops and later loads send
-  nothing until the reported time. Nothing is retried by itself.
+- When GitHub reports an exhausted or secondary rate limit, the load stops and everything on the same
+  `GitHubApi` sends nothing until the reported time. Nothing is retried by itself.
 - Check state is always unknown and the list of files is empty: reading them belongs to later
   roadmap tasks.
 
@@ -146,6 +151,18 @@ What a provider returns, independent of the host.
 `WorkspaceStore` keeps the inbox, viewed marks, diffs, comments and drafts of each account in SQLite.
 `LocalDatabase.kt` holds the `SqlDatabase` interface it runs on, the tables and their migrations. The
 rules are in [[local-storage]]. The window does not use them yet.
+
+### GitHubApi.kt
+
+`GitHubApi` is one connection to the REST API: the token, pages and the rate limit. `HttpTransport` can
+only read. Writing needs an `HttpWriter`, which the inbox does not get. A write has three results: done,
+refused, or unknown when no clear answer came.
+
+### Submission.kt and GitHubReviews.kt
+
+Drafts become a `SubmissionPreview`, and only its `confirm()` gives the `ConfirmedSubmission` that
+`ReviewSender` takes. `GitHubReviews` reads line comments and sends reviews and replies. The rules are in
+[[sending-reviews]]. The window does not use them yet.
 
 ### WindowAppearance.kt
 
@@ -204,7 +221,7 @@ credentials.
 
 ### GitHubConnection.kt and InboxSmoke.kt
 
-`JdkHttpTransport` sends the GET requests with the JDK client and never follows a redirect.
+`JdkHttpTransport` sends the requests with the JDK client and never follows a redirect.
 `GitHubSettings` reads the connection from the `DIFFHIVE_GITHUB_*` environment variables; an error
 names the variable and never its value. `runInboxSmoke` reads the inbox once for `--inbox-smoke`.
 The settings are listed in [[Usage#Read the GitHub inbox once]].
@@ -226,16 +243,19 @@ each system.
 | `commonTest` | `InboxTest.kt` | 5 |
 | `commonTest` | `UnifiedDiffTest.kt` | 10 |
 | `commonTest` | `ReviewDiffTest.kt` | 5 |
+| `commonTest` | `SubmissionTest.kt` | 5 |
 | `jvmTest` | `GitHubInboxTest.kt` | 14 |
 | `jvmTest` | `GitHubSettingsTest.kt` | 6 |
+| `jvmTest` | `GitHubReviewsTest.kt` | 14 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
 | `jvmTest` | `WorkspaceStoreTest.kt` | 11 |
 | `jvmTest` | `LocalStorageTest.kt` | 9 |
 | `jvmTest` | `KeyboardShortcutTest.kt` | 6 |
 
 `KeyboardShortcutTest` is a headless Compose UI test. `LocalPreferencesTest` writes to a
-uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest` runs the
-provider against an HTTP server on the loopback address; no test reaches the network.
+uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest` and
+`GitHubReviewsTest` run against an HTTP server on the loopback address; no test reaches the network, and
+no test writes to a real host.
 The two storage tests work on files in a temporary folder.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in
 [[review-reader-contract]].

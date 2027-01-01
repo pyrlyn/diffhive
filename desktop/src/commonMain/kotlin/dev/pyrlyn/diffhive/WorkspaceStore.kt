@@ -289,12 +289,16 @@ class WorkspaceStore(
 
     /**
      * Removes reviews that left the inbox longer than [StoreLimits.seenSeconds] ago, with their marks, diffs and
-     * comments, and brings the diffs under their limit. A review with a draft stays. Returns how many were removed.
+     * comments, and brings the diffs under their limit. A review with a draft, or with a submission that may have
+     * reached the host, stays. Returns how many were removed.
      */
     fun cleanUp(): Int = db.transaction {
         makeRoom(limits.diffBytes)
         db.execute(
-            "DELETE FROM review WHERE listed = 0 AND seen_at < ? AND id NOT IN (SELECT review_id FROM draft)",
+            """
+            DELETE FROM review WHERE listed = 0 AND seen_at < ? AND id NOT IN (SELECT review_id FROM draft)
+                AND id NOT IN (SELECT review_id FROM submission WHERE state = 'OPEN')
+            """,
             now() - limits.seenSeconds,
         )
     }
@@ -313,6 +317,76 @@ class WorkspaceStore(
         if (deleted) db.query("PRAGMA wal_checkpoint(TRUNCATE)") { }
         return deleted
     }
+
+    /**
+     * Writes down that [submission] is about to be sent. [known] are the same submissions the host already has. Null
+     * when the review is unknown or another submission of it is still open, in this window or another.
+     */
+    internal fun openSubmission(submission: Submission, known: Set<Long>): Long? = db.transaction {
+        val review = reviewId(submission.key) ?: return@transaction null
+        if (db.number("SELECT count(*) FROM submission WHERE review_id = ? AND state = 'OPEN'", review) > 0) return@transaction null
+        val content = submission as? Submission.Review
+        db.execute(
+            """
+            INSERT INTO submission (review_id, revision, verdict, reply_to, body, draft_id, state, started_at)
+            VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?)
+            """,
+            review, submission.revision, content?.verdict?.name, (submission as? Submission.Reply)?.thread,
+            submission.body, submission.draft, now(),
+        )
+        val id = db.number("SELECT last_insert_rowid()")
+        content?.comments.orEmpty().forEachIndexed { position, comment ->
+            db.execute(
+                "INSERT INTO submission_comment (submission_id, position, path, side, line, body, draft_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                id, position, comment.anchor.path, comment.anchor.side.name, comment.anchor.line, comment.body, comment.draft,
+            )
+        }
+        known.forEach { db.execute("INSERT INTO submission_known (submission_id, remote_id) VALUES (?, ?)", id, it) }
+        id
+    }
+
+    /** The submission of this review whose result is not known, also after a restart. */
+    fun openSubmission(key: ReviewKey): OpenSubmission? {
+        val review = reviewId(key) ?: return null
+        return db.query(
+            """
+            SELECT id, revision, verdict, reply_to, body, draft_id, started_at FROM submission
+            WHERE review_id = ? AND state = 'OPEN'
+            """,
+            review,
+        ) { row ->
+            val id = row.long(0)!!
+            val revision = row.text(1)!!
+            val thread = row.long(3)
+            val content = if (thread != null) Submission.Reply(key, revision, thread, row.text(4)!!, row.long(5))
+            else Submission.Review(
+                key, revision, Verdict.valueOf(row.text(2)!!), row.text(4)!!, commentsOf(id, key, revision), row.long(5),
+            )
+            val known = db.query("SELECT remote_id FROM submission_known WHERE submission_id = ?", id) { it.long(0)!! }
+            OpenSubmission(id, content, known.toSet(), row.long(6)!!)
+        }.firstOrNull()
+    }
+
+    private fun commentsOf(submission: Long, key: ReviewKey, revision: String): List<Submission.Comment> = db.query(
+        "SELECT path, side, line, body, draft_id FROM submission_comment WHERE submission_id = ? ORDER BY position", submission,
+    ) { row ->
+        val anchor = LineAnchor(key, revision, row.text(0)!!, DiffSide.valueOf(row.text(1)!!), row.long(2)!!.toInt())
+        Submission.Comment(anchor, row.text(3)!!, row.long(4))
+    }
+
+    /** The host has it: its drafts are done. A draft the user changed since then is new text and stays. */
+    internal fun closeAsSent(id: Long, remoteId: Long): Boolean = db.transaction {
+        if (db.execute("UPDATE submission SET state = 'SENT', remote_id = ? WHERE id = ? AND state = 'OPEN'", remoteId, id) == 0) {
+            return@transaction false
+        }
+        db.execute("DELETE FROM draft WHERE (id, body) IN (SELECT draft_id, body FROM submission WHERE id = ?)", id)
+        db.execute("DELETE FROM draft WHERE (id, body) IN (SELECT draft_id, body FROM submission_comment WHERE submission_id = ?)", id)
+        true
+    }
+
+    /** The host does not have it: the drafts stay, and the user may send them again. */
+    internal fun closeAsNotSent(id: Long): Boolean =
+        db.execute("UPDATE submission SET state = 'NOT_SENT' WHERE id = ? AND state = 'OPEN'", id) == 1
 
     private fun accountId(host: String, login: String): Long {
         db.execute("INSERT OR IGNORE INTO account (host, login) VALUES (?, ?)", host, login)

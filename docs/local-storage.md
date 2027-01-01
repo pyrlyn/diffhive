@@ -35,6 +35,7 @@ Every table hangs on an account (host and login), so nothing of one account is r
 - Diffs, by revision: the names and the rows as the host sent them, parsed again when read.
 - Comments the host has, replaced as a whole by every read.
 - Drafts of the user, by revision. Saving one sends nothing.
+- Submissions: what was confirmed and sent, and whether the host has it ([[sending-reviews]]).
 
 There is no column for a token or a password. Credentials belong in the secure storage of the
 system, which is not built yet.
@@ -47,7 +48,8 @@ system, which is not built yet.
 - A mark or a draft of another revision is never shown as one of the current revision.
 - A row that makes no sense is left out and counted. An unknown check state reads as unknown, and a
   diff with one unreadable file reads as not cached.
-- `cleanUp` removes reviews that left the inbox more than 90 days ago. All diffs together stay under
+- `cleanUp` removes reviews that left the inbox more than 90 days ago, but none with a draft or a
+  submission without a result. All diffs together stay under
   256 MB; the ones used longest ago go first. Only the user deletes a draft, by itself or with the
   account.
 - `deleteAccount` removes everything below the account and overwrites it in the file.
