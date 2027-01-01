@@ -38,7 +38,8 @@ What is not implemented, according to the [README](../README.md) and [[architect
 - GitHub integration in the window. The provider that reads the open pull requests of selected
   repositories exists ([[Modules#GitHubInbox.kt]]), but only the command line uses it
   ([[Usage#Read the GitHub inbox once]]). There is no other provider.
-- A persistent cache and persistent review state.
+- A persistent cache and persistent review state in the window. The storage for it exists
+  ([[local-storage]]).
 - A real diff parser and revision-aware line anchors.
 - Inline reviews, comments, approval and merge actions. The "Approve", "Request changes",
   "New review" and "Fetch" buttons are shown disabled.

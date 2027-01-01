@@ -17,6 +17,7 @@ tags:
 | Compose Multiplatform plugin | 1.12.2 | `desktop/build.gradle.kts` |
 | kotlinx-serialization-json | 1.13.0 | `desktop/build.gradle.kts` |
 | kotlinx-coroutines-swing | 1.10.2 | `desktop/build.gradle.kts` |
+| sqlite-jdbc | 3.54.1.0 | `desktop/build.gradle.kts` |
 | Compose UI test (`ui-test-junit4`, tests only) | 1.12.2 | `desktop/build.gradle.kts` |
 
 > [!note] No Gradle wrapper

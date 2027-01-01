@@ -21,6 +21,8 @@ flowchart LR
         S[DesktopStyle]
         I[Inbox]
         G[GitHubInbox]
+        T[WorkspaceStore]
+        L[LocalDatabase]
     end
     subgraph jvmMain
         M[Main]
@@ -28,6 +30,7 @@ flowchart LR
         P[LocalPreferences]
         H[GitHubConnection]
         K[InboxSmoke]
+        J[JdbcDatabase]
     end
     M -- "user action calls a Workspace method" --> W
     W -- "new immutable Workspace" --> M
@@ -43,6 +46,10 @@ flowchart LR
     H --> G
     G --> I
     I -- "refreshed" --> W
+    I -- "save" --> T
+    T -- "toWorkspace" --> W
+    T --> L
+    J -- "implements" --> L
 ```
 
 ## commonMain: state and rules
@@ -134,6 +141,12 @@ What a provider returns, independent of the host.
 - Check state is always unknown and the list of files is empty: reading them belongs to later
   roadmap tasks.
 
+### LocalDatabase.kt and WorkspaceStore.kt
+
+`WorkspaceStore` keeps the inbox, viewed marks, diffs, comments and drafts of each account in SQLite.
+`LocalDatabase.kt` holds the `SqlDatabase` interface it runs on, the tables and their migrations. The
+rules are in [[local-storage]]. The window does not use them yet.
+
 ### WindowAppearance.kt
 
 `resolveWindowMaterial(preference, capabilities, userReducesTransparency)` is a pure function
@@ -196,6 +209,12 @@ credentials.
 names the variable and never its value. `runInboxSmoke` reads the inbox once for `--inbox-smoke`.
 The settings are listed in [[Usage#Read the GitHub inbox once]].
 
+### JdbcDatabase.kt
+
+`JdbcDatabase` is `SqlDatabase` on `sqlite-jdbc`, with one lock for its connection. `LocalStorage.open`
+opens or creates the file and says why when it cannot; `LocalStorage.directory` names the folder of
+each system.
+
 ## Tests
 
 | Source set | File | Tests |
@@ -205,13 +224,18 @@ The settings are listed in [[Usage#Read the GitHub inbox once]].
 | `commonTest` | `WindowAppearanceTest.kt` | 8 |
 | `commonTest` | `DesktopStyleTest.kt` | 5 |
 | `commonTest` | `InboxTest.kt` | 5 |
+| `commonTest` | `UnifiedDiffTest.kt` | 10 |
+| `commonTest` | `ReviewDiffTest.kt` | 5 |
 | `jvmTest` | `GitHubInboxTest.kt` | 14 |
 | `jvmTest` | `GitHubSettingsTest.kt` | 6 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
+| `jvmTest` | `WorkspaceStoreTest.kt` | 11 |
+| `jvmTest` | `LocalStorageTest.kt` | 9 |
 | `jvmTest` | `KeyboardShortcutTest.kt` | 6 |
 
 `KeyboardShortcutTest` is a headless Compose UI test. `LocalPreferencesTest` writes to a
 uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest` runs the
 provider against an HTTP server on the loopback address; no test reaches the network.
+The two storage tests work on files in a temporary folder.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in
 [[review-reader-contract]].
