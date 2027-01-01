@@ -21,6 +21,7 @@ current code is an offline preview that runs on synthetic data. Start with [[Ove
 
 - [[review-reader-contract|Shared review workbench contract]]: state, persistence, navigation and
   window-transparency rules that every renderer must keep.
+- [[local-storage|Local storage]]: what is kept on the computer, for how long, and how the tables change.
 - [[shared-ui-reuse|Shared UI reuse audit]]: which shared pyrlyn UI packages could be reused, and
   what blocks that today.
 

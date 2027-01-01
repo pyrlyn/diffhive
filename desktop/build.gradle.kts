@@ -17,6 +17,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+            implementation("org.xerial:sqlite-jdbc:3.54.1.0")
         }
     }
 }
