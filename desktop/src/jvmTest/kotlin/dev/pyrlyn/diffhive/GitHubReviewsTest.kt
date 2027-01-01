@@ -162,6 +162,30 @@ class GitHubReviewsTest : StoreFixture() {
         assertEquals(1, github.reviews.size)
     }
 
+    @Test fun anOldConfirmationCannotSendAfterAnotherWindowFinished() {
+        val confirmed = confirmed(drafts())
+        val other = GitHubReviews(github.api { clock }, store()) { clock }
+        assertIs<SendResult.Sent>(send(confirmed))
+        assertEquals(SendResult.Busy, send(confirmed, other))
+        assertEquals(1, github.reviews.size)
+        assertEquals(listOf("POST /repos/example/atlas/pulls/7/reviews"), github.writes)
+        assertEquals(emptyList(), store.drafts(seven))
+        assertNull(store.openSubmission(seven))
+    }
+
+    @Test fun aChangedDraftNeedsAConfirmationOfItsNewText() {
+        val drafts = drafts()
+        val old = confirmed(drafts)
+        store.saveDraft(drafts[1].copy(body = "Typo, twice"))
+        assertEquals(SendResult.Busy, send(old))
+        assertEquals(emptyList(), github.writes)
+        assertEquals(listOf("Two\nlines", "Typo, twice"), store.drafts(seven).map { it.body })
+        assertNull(store.openSubmission(seven))
+        assertIs<SendResult.Sent>(send(confirmed(store.drafts(seven))))
+        assertEquals(1, github.reviews.size)
+        assertEquals("Typo, twice", github.comments.single().text("body"))
+    }
+
     @Test fun aDraftChangedWhileSendingStays() {
         val drafts = drafts()
         github.onWrite = { store.saveDraft(drafts[1].copy(body = "Typo, twice")) }

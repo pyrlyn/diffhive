@@ -332,13 +332,24 @@ class WorkspaceStore(
     /**
      * Writes down that [submission] is about to be sent. [known] are the same submissions the host already has, asked
      * for after [last] was read with [lastSubmission]. Null when the review is unknown or another submission of it is
-     * open or was started since [last], in this window or another: [known] may miss that one.
+     * open or was started since [last], in this window or another: [known] may miss that one. Null also when a
+     * confirmed draft was consumed or no longer contains its confirmed text.
      */
     internal fun openSubmission(submission: Submission, known: Set<Long>, last: Long): Long? = db.transaction {
         val review = reviewId(submission.key) ?: return@transaction null
         val busy = db.number("SELECT count(*) FROM submission WHERE review_id = ? AND (state = 'OPEN' OR id > ?)", review, last)
         if (busy > 0) return@transaction null
         val content = submission as? Submission.Review
+        // Check the confirmed drafts in the same write transaction as the OPEN reservation. Another window
+        // may already have completed before this send started, or the user may have edited the draft.
+        val confirmedDrafts = listOfNotNull(submission.draft?.let { it to submission.body }) +
+            content?.comments.orEmpty().mapNotNull { comment -> comment.draft?.let { it to comment.body } }
+        if (confirmedDrafts.any { (id, body) ->
+                db.number(
+                    "SELECT count(*) FROM draft WHERE id = ? AND review_id = ? AND revision = ? AND body = ?",
+                    id, review, submission.revision, body,
+                ) != 1L
+            }) return@transaction null
         db.execute(
             """
             INSERT INTO submission (review_id, revision, verdict, reply_to, body, draft_id, state, started_at)
