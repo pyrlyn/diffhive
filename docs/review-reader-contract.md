@@ -33,7 +33,8 @@ choose its own responsive navigation without native window chrome.
   The JVM app-owned Java Preferences adapter reads it on launch and writes only
   after explicit preference changes; the smoke path never touches storage.
   A unique disposable test node is provided for independent store-instance
-  testing. Actual restart persistence remains unverified until tests run.
+  testing: `LocalPreferencesTest` reads a record back through a second store
+  instance. A restart of the real application remains unverified.
 - Reader navigation stays inside the same filter and queue order; previous/next
   review resets file selection, previous/next file clamps to the current
   review; no wrapping, no implicit viewed mark, no remote state changes.
@@ -64,8 +65,11 @@ partition, viewport-independent explicit mode transitions, revision-scoped
 viewed state and preference record round trip/fallback. Later actual-host
 tests must verify equivalent focus order, labels, shortcuts, selection,
 responsive behavior, persisted mode across real stop/start, no visible fake
-controls, and native window behavior. No local Mac test execution was run on this source-only patch while disk was below the 25 GiB guard. Hosted CI remains
-blocked by the organization's billing issue.
+controls, and native window behavior.
+
+The workflow `Foundation` (`.github/workflows/ci.yml`) runs the common and JVM
+tests on Linux, macOS and Windows, and on Linux it also opens the fixture
+window under `xvfb-run`. See [[Build#CI]]. It proves no visual parity.
 
 
 ## Optional window transparency (Settings)
@@ -145,5 +149,8 @@ This proves Linux JVM/Compose compilation and the state/persistence tests;
 it does not establish actual host GUI parity. The cloud host lacks Xvfb;
 an isolated non-root authenticated dummy Xorg attempt failed to establish
 local/Unix listening sockets, so the fixture window was not launched or
-screenshotted. No privilege or socket bypass was used. The hosted private
-GitHub Actions matrix remains blocked at job startup by organization billing.
+screenshotted. No privilege or socket bypass was used.
+
+This is the record of one build before hosted CI could run. The workflow
+`Foundation` now does the same on every push to `main`, on three systems, and
+launches the fixture window on Linux: [[Build#CI]].

@@ -23,6 +23,8 @@ class GitHubReviews(
 ) : ReviewSender {
     override suspend fun send(confirmed: ConfirmedSubmission): SendResult {
         val submission = confirmed.submission
+        // Read first: another window may send the same while this one still asks the host.
+        val last = store.lastSubmission(submission.key)
         if (store.openSubmission(submission.key) != null) return SendResult.Busy
         // The token may have been replaced since the review was read.
         (account(submission.key) as? GitHubApi.Read.Failed)?.let { return SendResult.NotSent(it.failure) }
@@ -41,7 +43,7 @@ class GitHubReviews(
             is GitHubApi.Read.Failed -> return SendResult.NotSent(answer.failure)
             is GitHubApi.Read.Found -> answer.value ?: return SendResult.NotSent(InboxFailure.InvalidResponse("too many reviews"))
         }
-        val id = store.openSubmission(submission, known.toSet()) ?: return SendResult.Busy
+        val id = store.openSubmission(submission, known.toSet(), last) ?: return SendResult.Busy
         // From here on a stop of the app leaves the submission open, and only [check] may decide about it.
         return when (val answer = post(submission)) {
             is GitHubApi.Write.Refused -> {

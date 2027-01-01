@@ -151,6 +151,17 @@ class GitHubReviewsTest : StoreFixture() {
         assertEquals(1, results.count { it is SendResult.Sent }, "$results")
     }
 
+    @Test fun aPressDuringTheLookAtTheHostSendsOnce() {
+        val confirmed = confirmed(drafts())
+        val other = GitHubReviews(github.api { clock }, store()) { clock }
+        github.onLook = {
+            github.onLook = {}
+            assertIs<SendResult.Sent>(send(confirmed, other))
+        }
+        assertEquals(SendResult.Busy, send(confirmed), "what this window knows of the host is out of date")
+        assertEquals(1, github.reviews.size)
+    }
+
     @Test fun aDraftChangedWhileSendingStays() {
         val drafts = drafts()
         github.onWrite = { store.saveDraft(drafts[1].copy(body = "Typo, twice")) }
@@ -180,7 +191,7 @@ class GitHubReviewsTest : StoreFixture() {
 
     @Test fun anOpenSubmissionKeepsItsReviewAndOneAccountApart() {
         val store = store(limits = StoreLimits(seenSeconds = 10))
-        val id = assertNotNull(store.openSubmission(confirmed(emptyList(), Verdict.APPROVE).submission, setOf(5)))
+        val id = assertNotNull(store.openSubmission(confirmed(emptyList(), Verdict.APPROVE).submission, setOf(5), last = 0))
         store.save(read())
         clock += 100
         assertEquals(0, store.cleanUp())
