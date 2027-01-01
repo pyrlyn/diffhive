@@ -62,6 +62,11 @@ class FakeGitHub : AutoCloseable {
         if (exchange.requestMethod != "GET") return write(exchange, path)
         when {
             path == "/user" -> exchange.answer(200, """{"login":"$login"}""")
+            path == "/repos/example/atlas/pulls" -> exchange.answer(
+                200,
+                """[{"number":7,"title":"Change 7","body":"Why","head":{"sha":"$head"},"user":{"login":"$author"},
+                "base":{"repo":{"name":"atlas","owner":{"login":"example"}}}}]""",
+            )
             path == pull -> exchange.answer(
                 200,
                 """{"title":"Change 7","head":{"sha":"$head"},"base":{"ref":"main"},"user":{"login":"$author"},

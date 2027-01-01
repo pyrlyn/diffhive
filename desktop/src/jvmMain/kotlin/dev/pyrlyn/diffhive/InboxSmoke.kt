@@ -42,6 +42,7 @@ private fun kind(failure: InboxFailure): String = when (failure) {
     InboxFailure.NotFound -> "not found, or not visible to the token"
     InboxFailure.Moved -> "renamed or moved"
     InboxFailure.Unreachable -> "the host did not answer"
+    InboxFailure.Unsupported -> "not possible on this host"
     is InboxFailure.RateLimited -> "rate limited"
     is InboxFailure.WrongAccount -> "the token belongs to another account"
     is InboxFailure.InvalidResponse -> "unexpected answer: ${failure.reason}"

@@ -34,6 +34,8 @@ class GitHubInboxProvider(
 
     /** A partial list would look complete, so a failure on any page fails the repository. */
     private suspend fun loadRepository(repository: RepositoryRef, account: String): RepositoryInbox {
+        // An owner with a slash would change the address of the request.
+        if (repository.nested) return RepositoryInbox.Failed(repository, InboxFailure.Unsupported)
         val list = when (
             val answer = api.list(
                 "/repos/${repository.owner}/${repository.name}/pulls?state=open&sort=created&direction=desc&per_page=100",

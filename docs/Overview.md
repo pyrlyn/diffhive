@@ -37,7 +37,7 @@ What is not implemented, according to the [README](../README.md) and [[architect
 
 - GitHub integration in the window. The provider that reads the open pull requests of selected
   repositories exists ([[Modules#GitHubInbox.kt]]), but only the command line uses it
-  ([[Usage#Read the GitHub inbox once]]). There is no other provider.
+  ([[Usage#Read the GitHub inbox once]]). There is no other provider; [[host-adapters]] says what one needs.
 - A persistent cache and persistent review state in the window. The storage for it exists
   ([[local-storage]]).
 - A real diff parser and revision-aware line anchors.
