@@ -168,4 +168,45 @@ internal val SCHEMA = listOf(
             "CREATE INDEX draft_review ON draft (review_id)",
         ),
     ),
+    Migration(
+        2,
+        listOf(
+            """
+            CREATE TABLE submission (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                review_id INTEGER NOT NULL REFERENCES review (id) ON DELETE CASCADE,
+                revision TEXT NOT NULL,
+                verdict TEXT CHECK (verdict IN ('COMMENT', 'APPROVE', 'REQUEST_CHANGES')),
+                reply_to INTEGER,
+                body TEXT NOT NULL,
+                draft_id INTEGER,
+                state TEXT NOT NULL CHECK (state IN ('OPEN', 'SENT', 'NOT_SENT')),
+                remote_id INTEGER,
+                started_at INTEGER NOT NULL,
+                CHECK ((verdict IS NULL) <> (reply_to IS NULL))
+            ) STRICT
+            """,
+            // Holds for every window on this file: a second send of the same review cannot start.
+            "CREATE UNIQUE INDEX submission_open ON submission (review_id) WHERE state = 'OPEN'",
+            """
+            CREATE TABLE submission_comment (
+                submission_id INTEGER NOT NULL REFERENCES submission (id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                path TEXT NOT NULL,
+                side TEXT NOT NULL CHECK (side IN ('OLD', 'NEW')),
+                line INTEGER NOT NULL CHECK (line > 0),
+                body TEXT NOT NULL,
+                draft_id INTEGER,
+                PRIMARY KEY (submission_id, position)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE submission_known (
+                submission_id INTEGER NOT NULL REFERENCES submission (id) ON DELETE CASCADE,
+                remote_id INTEGER NOT NULL,
+                PRIMARY KEY (submission_id, remote_id)
+            ) STRICT, WITHOUT ROWID
+            """,
+        ),
+    ),
 )

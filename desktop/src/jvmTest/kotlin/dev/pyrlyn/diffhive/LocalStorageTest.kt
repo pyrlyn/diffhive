@@ -115,7 +115,7 @@ class LocalStorageTest : StoreFixture() {
         }
         server.start()
         val host = GitHubHost("github.com", "http://127.0.0.1:${server.address.port}")
-        val provider = GitHubInboxProvider(host, AccessToken("secret-token"), JdkHttpTransport(), { clock })
+        val provider = GitHubInboxProvider(GitHubApi(host, AccessToken("secret-token"), JdkHttpTransport(), { clock }))
         try {
             store().save(assertIs<InboxResult.Loaded>(runBlocking { provider.load(listOf(atlas)) }))
         } finally {

@@ -19,7 +19,7 @@ Diffhive is its own cross-platform, local-first review workbench, not a Shepherd
 - JVM Desktop adapter: Compose UI, separate platform I/O boundary. Kotlin/Compose 2.4.21/1.12.2, Java 21 and Gradle 9.9.4 per [KMP compatibility](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html) and [Compose compatibility](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html).
 - Provider adapter next: pagination, rate limits, account isolation, explicit capability discovery; no credentials in app database. Separate read-only operations from explicit writes; no shell interpolation.
 - Diff model next: binary/renamed/truncated file representation, anchors keyed by path, side, line and exact revision. [GitHub review comment contract](https://docs.github.com/en/rest/pulls/comments) identifies commit and diff side/line; do not send stale anchors.
-- SQLite: offline cache and durable local drafts exist behind the window ([[local-storage]]); the outbox comes later, with remote-authoritative results. Do not send a draft until user confirms. Ambiguous network results require reconciliation, not blind retries.
+- SQLite: offline cache and durable local drafts exist behind the window ([[local-storage]]); so does the outbox for reviews ([[sending-reviews]]), with remote-authoritative results. Do not send a draft until user confirms. Ambiguous network results require reconciliation, not blind retries.
 - Future merge: expected head and current server policies, explicit review/confirmation, no policy bypass. Remote confirmed merge is the only completed state.
 - Local editor links are future work with explicit configured paths/arguments, not arbitrary commands from PR content. No AI by default.
 

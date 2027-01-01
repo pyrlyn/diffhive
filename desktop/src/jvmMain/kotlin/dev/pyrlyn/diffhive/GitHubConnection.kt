@@ -6,25 +6,29 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * GET only, over the JDK client. Redirects are never followed: the request carries the token, and
+ * GET and POST over the JDK client; whoever gets it as an [HttpTransport] can only read. Redirects are never followed: the request carries the token, and
  * only the provider knows which addresses belong to the host.
  */
-internal class JdkHttpTransport : HttpTransport {
+internal class JdkHttpTransport(private val timeout: Duration = Duration.ofSeconds(60)) : HttpTransport, HttpWriter {
     private val client = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(15))
         .followRedirects(HttpClient.Redirect.NEVER)
         .build()
 
-    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer? {
-        val request = HttpRequest.newBuilder(URI.create(url)).GET()
+    override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer? =
+        answer(HttpRequest.newBuilder(URI.create(url)).GET(), headers)
+
+    override suspend fun post(url: String, headers: Map<String, String>, body: String): HttpAnswer? =
+        answer(HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.ofString(body)), headers)
+
+    private suspend fun answer(request: HttpRequest.Builder, headers: Map<String, String>): HttpAnswer? {
         headers.forEach { (name, value) -> request.header(name, value) }
         val response = try {
-            withTimeoutOrNull(60.seconds) {
+            withTimeoutOrNull(timeout.toMillis()) {
                 client.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString()).await()
             }
         } catch (_: IOException) {
@@ -58,7 +62,7 @@ internal sealed interface GitHubSettings {
         val repositories: List<RepositoryRef>,
     ) : GitHubSettings {
         fun connect(): InboxConnection = InboxConnection(
-            GitHubInboxProvider(host, token, JdkHttpTransport(), { System.currentTimeMillis() / 1000 }, account),
+            GitHubInboxProvider(GitHubApi(host, token, JdkHttpTransport(), { System.currentTimeMillis() / 1000 }), account),
             repositories,
         )
     }

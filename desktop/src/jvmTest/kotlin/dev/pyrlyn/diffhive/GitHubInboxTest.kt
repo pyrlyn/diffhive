@@ -40,7 +40,7 @@ class GitHubInboxTest {
     @AfterTest fun stop() = server.stop(0)
 
     private fun provider(account: String? = null, maxPages: Int = 10) = GitHubInboxProvider(
-        GitHubHost("github.com", root), AccessToken("secret-token"), JdkHttpTransport(), { clock }, account, maxPages,
+        GitHubApi(GitHubHost("github.com", root), AccessToken("secret-token"), JdkHttpTransport(), { clock }), account, maxPages,
     )
 
     private fun load(vararg repositories: RepositoryRef, from: GitHubInboxProvider = provider()) =
