@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** What happens to the next write. */
-enum class Fault { NONE, REFUSED, LOST_BEFORE, LOST_AFTER, ERROR_AFTER, GARBAGE_AFTER }
+enum class Fault { NONE, REFUSED, LOST_BEFORE, LOST_AFTER, ERROR_AFTER, GARBAGE_AFTER, CLAIMED }
 
 /**
  * GitHub's pull request 7 of example/atlas on the loopback address, with the real JDK transport in front. It remembers
@@ -28,12 +28,22 @@ class FakeGitHub : AutoCloseable {
     var head = "r7"
     var fault = Fault.NONE
     val writes = CopyOnWriteArrayList<String>()
+    var written: JsonObject? = null
     val reviews = CopyOnWriteArrayList<JsonObject>()
     val comments = CopyOnWriteArrayList<JsonObject>()
+    var merged = false
+    var draft = false
+    var mergeable: Boolean? = true
+    var mergeState = "clean"
+    val checkRuns = CopyOnWriteArrayList<String>()
+    val statuses = CopyOnWriteArrayList<String>()
     private var ids = 100L
 
     /** Runs when a write arrives, before it is handled. */
     var onWrite: () -> Unit = {}
+
+    /** Runs when the reviews were looked up, before the answer leaves. */
+    var onLook: () -> Unit = {}
 
     private val pull = "/repos/example/atlas/pulls/7"
 
@@ -55,8 +65,21 @@ class FakeGitHub : AutoCloseable {
         if (exchange.requestMethod != "GET") return write(exchange, path)
         when {
             path == "/user" -> exchange.answer(200, """{"login":"$login"}""")
-            path == pull -> exchange.answer(200, """{"head":{"sha":"$head"},"user":{"login":"$author"}}""")
-            path == "$pull/reviews" -> exchange.answer(200, JsonArray(reviews).toString())
+            path == pull -> exchange.answer(
+                200,
+                """{"title":"Change 7","head":{"sha":"$head"},"base":{"ref":"main"},"user":{"login":"$author"},
+                "state":"${if (merged) "closed" else "open"}","merged":$merged,"draft":$draft,"mergeable":$mergeable,
+                "mergeable_state":"$mergeState","merge_commit_sha":"m1"}""",
+            )
+            path == "/repos/example/atlas" ->
+                exchange.answer(200, """{"allow_squash_merge":true,"allow_rebase_merge":false,"allow_merge_commit":true}""")
+            path == "/repos/example/atlas/commits/$head/check-runs" -> exchange.page(checkRuns, "check_runs")
+            path == "/repos/example/atlas/commits/$head/status" -> exchange.page(statuses, "statuses")
+            path == "$pull/reviews" -> {
+                val rows = JsonArray(reviews.toList()).toString()
+                onLook()
+                exchange.answer(200, rows)
+            }
             path == "$pull/comments" -> exchange.answer(200, JsonArray(comments).toString())
             path.startsWith("$pull/reviews/") -> {
                 val id = path.removePrefix("$pull/reviews/").removeSuffix("/comments")
@@ -69,14 +92,24 @@ class FakeGitHub : AutoCloseable {
     private fun write(exchange: HttpExchange, path: String) {
         val body = Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()) as JsonObject
         writes += "${exchange.requestMethod} $path"
+        written = body
         onWrite()
         val fault = fault
         when (fault) {
             Fault.REFUSED -> return exchange.answer(422, """{"message":"Line could not be resolved"}""")
+            Fault.CLAIMED -> return exchange.answer(200, "{}") // says yes and does nothing
             Fault.LOST_BEFORE -> return // closed without an answer
             else -> Unit
         }
-        val row = if (path == "$pull/reviews") addReview(body) else addReply(path, body)
+        val row = when (path) {
+            "$pull/reviews" -> addReview(body)
+            "$pull/merge" -> {
+                if (merged || body.text("sha") != head) return exchange.answer(409, "{}")
+                merged = true
+                row("merged" to "true", "sha" to "m1")
+            }
+            else -> addReply(path, body)
+        }
         when (fault) {
             Fault.LOST_AFTER -> return
             Fault.ERROR_AFTER -> exchange.answer(502, "")
@@ -124,6 +157,15 @@ class FakeGitHub : AutoCloseable {
             }
         },
     )
+
+    /** Two rows a page, so that a list of three needs the next page. */
+    private fun HttpExchange.page(rows: List<String>, field: String) {
+        val page = requestURI.query.substringAfter("&page=", "1").toInt()
+        if (rows.size > page * 2) {
+            responseHeaders.add("Link", "<${host.apiRoot}${requestURI.path}?per_page=2&page=${page + 1}>; rel=\"next\"")
+        }
+        answer(200, """{"total_count":${rows.size},"$field":[${rows.drop((page - 1) * 2).take(2).joinToString(",")}]}""")
+    }
 
     private fun HttpExchange.answer(status: Int, body: String) {
         val bytes = body.toByteArray()

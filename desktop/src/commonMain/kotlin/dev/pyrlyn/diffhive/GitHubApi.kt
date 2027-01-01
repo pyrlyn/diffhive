@@ -44,10 +44,12 @@ data class GitHubHost(val name: String, val apiRoot: String) {
     }
 }
 
+enum class WriteMethod { POST, PUT }
+
 /** The only way to change something on a host. It is apart from [HttpTransport], so what only reads cannot write. */
 interface HttpWriter {
-    /** Sends one POST, once, without following redirects. Null means that the host may or may not have done it. */
-    suspend fun post(url: String, headers: Map<String, String>, body: String): HttpAnswer?
+    /** Sends one request, once, without following redirects. Null means that the host may or may not have done it. */
+    suspend fun send(method: WriteMethod, url: String, headers: Map<String, String>, body: String): HttpAnswer?
 }
 
 /**
@@ -98,8 +100,11 @@ class GitHubApi(
         }
     }
 
-    /** All pages of a list up to [maxPages]. A partial list would look complete, so a failure on any page fails it. */
-    suspend fun list(path: String, maxPages: Int = 10): Read<Rows> {
+    /**
+     * All pages of a list up to [maxPages]. A partial list would look complete, so a failure on any page fails it.
+     * [field] names the list when a page is an object around it.
+     */
+    suspend fun list(path: String, maxPages: Int = 10, field: String? = null): Read<Rows> {
         val rows = mutableListOf<JsonElement>()
         var url: String? = host.apiRoot + path
         var pages = 0
@@ -108,7 +113,7 @@ class GitHubApi(
                 is Read.Failed -> return answer
                 is Read.Found -> answer
             }
-            val list = page.value as? JsonArray
+            val list = (if (field == null) page.value else (page.value as? JsonObject)?.get(field)) as? JsonArray
                 ?: return Read.Failed(InboxFailure.InvalidResponse("the answer is not a list"))
             rows.addAll(list)
             // The token goes with every request, so a next page anywhere else is refused.
@@ -131,11 +136,11 @@ class GitHubApi(
     }
 
     /** Sends [body] once. It is never repeated here, whatever the answer. */
-    suspend fun post(path: String, body: JsonObject): Write {
+    suspend fun write(method: WriteMethod, path: String, body: JsonObject): Write {
         val writer = writer ?: return Write.Refused(InboxFailure.Forbidden)
         limitFailure()?.let { return Write.Refused(it) }
-        val answer = writer.post(host.apiRoot + path, headers() + ("Content-Type" to "application/json"), body.toString())
-            ?: return Write.Unknown
+        val headers = headers() + ("Content-Type" to "application/json")
+        val answer = writer.send(method, host.apiRoot + path, headers, body.toString()) ?: return Write.Unknown
         rememberLimit(answer)
         return when (answer.status) {
             in 200..299 -> parsed(answer.body)?.let { Write.Done(it) } ?: Write.Unknown
