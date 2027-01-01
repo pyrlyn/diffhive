@@ -10,7 +10,7 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * GET and POST over the JDK client; whoever gets it as an [HttpTransport] can only read. Redirects are never followed: the request carries the token, and
+ * Reads and writes over the JDK client; whoever gets it as an [HttpTransport] can only read. Redirects are never followed: the request carries the token, and
  * only the provider knows which addresses belong to the host.
  */
 internal class JdkHttpTransport(private val timeout: Duration = Duration.ofSeconds(60)) : HttpTransport, HttpWriter {
@@ -22,8 +22,8 @@ internal class JdkHttpTransport(private val timeout: Duration = Duration.ofSecon
     override suspend fun get(url: String, headers: Map<String, String>): HttpAnswer? =
         answer(HttpRequest.newBuilder(URI.create(url)).GET(), headers)
 
-    override suspend fun post(url: String, headers: Map<String, String>, body: String): HttpAnswer? =
-        answer(HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.ofString(body)), headers)
+    override suspend fun send(method: WriteMethod, url: String, headers: Map<String, String>, body: String): HttpAnswer? =
+        answer(HttpRequest.newBuilder(URI.create(url)).method(method.name, HttpRequest.BodyPublishers.ofString(body)), headers)
 
     private suspend fun answer(request: HttpRequest.Builder, headers: Map<String, String>): HttpAnswer? {
         headers.forEach { (name, value) -> request.header(name, value) }

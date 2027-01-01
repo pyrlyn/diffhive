@@ -99,11 +99,12 @@ class GitHubReviews(
     }
 
     private suspend fun post(submission: Submission): GitHubApi.Write = when (submission) {
-        is Submission.Reply -> api.post(
-            "${submission.key.pull}/comments/${submission.thread}/replies", buildJsonObject { put("body", submission.body) },
+        is Submission.Reply -> api.write(
+            WriteMethod.POST, "${submission.key.pull}/comments/${submission.thread}/replies",
+            buildJsonObject { put("body", submission.body) },
         )
-        is Submission.Review -> api.post(
-            "${submission.key.pull}/reviews",
+        is Submission.Review -> api.write(
+            WriteMethod.POST, "${submission.key.pull}/reviews",
             buildJsonObject {
                 // Ties the review to what the user saw, also when a commit arrives at this moment.
                 put("commit_id", submission.revision)
@@ -170,7 +171,7 @@ class GitHubReviews(
     }
 }
 
-private val ReviewKey.pull: String get() = "/repos/$owner/$repo/pulls/$number"
+internal val ReviewKey.pull: String get() = "/repos/$owner/$repo/pulls/$number"
 
 private val DiffSide.word: String get() = if (this == DiffSide.OLD) "LEFT" else "RIGHT"
 

@@ -23,6 +23,7 @@ current code is an offline preview that runs on synthetic data. Start with [[Ove
   window-transparency rules that every renderer must keep.
 - [[local-storage|Local storage]]: what is kept on the computer, for how long, and how the tables change.
 - [[sending-reviews|Sending reviews]]: how a review is confirmed, sent once and found again.
+- [[checks-and-merge|Checks and merging]]: what blocks a merge, and when it counts as done.
 - [[shared-ui-reuse|Shared UI reuse audit]]: which shared pyrlyn UI packages could be reused, and
   what blocks that today.
 

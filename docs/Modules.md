@@ -24,6 +24,7 @@ flowchart LR
         T[WorkspaceStore]
         R[GitHubReviews]
         B[GitHubApi]
+        E[GitHubMerge]
         L[LocalDatabase]
     end
     subgraph jvmMain
@@ -48,6 +49,8 @@ flowchart LR
     H --> G
     G --> B
     R --> B
+    E --> B
+    E -- "checked" --> W
     R -- "open submission" --> T
     G --> I
     I -- "refreshed" --> W
@@ -164,6 +167,13 @@ Drafts become a `SubmissionPreview`, and only its `confirm()` gives the `Confirm
 `ReviewSender` takes. `GitHubReviews` reads line comments and sends reviews and replies. The rules are in
 [[sending-reviews]]. The window does not use them yet.
 
+### MergeReadiness.kt and GitHubMerge.kt
+
+`MergeEvidence` is what the host says about merging one pull request, `blockers` is why it cannot be
+merged from here, and `Merger` takes only a `ConfirmedMerge`. `GitHubMerge` reads the evidence and
+merges. `Workspace.checked` brings the checks of a revision to the board. The rules are in
+[[checks-and-merge]]. The window does not use them yet.
+
 ### WindowAppearance.kt
 
 `resolveWindowMaterial(preference, capabilities, userReducesTransparency)` is a pure function
@@ -244,17 +254,19 @@ each system.
 | `commonTest` | `UnifiedDiffTest.kt` | 10 |
 | `commonTest` | `ReviewDiffTest.kt` | 5 |
 | `commonTest` | `SubmissionTest.kt` | 5 |
+| `commonTest` | `MergeReadinessTest.kt` | 4 |
 | `jvmTest` | `GitHubInboxTest.kt` | 14 |
 | `jvmTest` | `GitHubSettingsTest.kt` | 6 |
 | `jvmTest` | `GitHubReviewsTest.kt` | 14 |
+| `jvmTest` | `GitHubMergeTest.kt` | 8 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
 | `jvmTest` | `WorkspaceStoreTest.kt` | 11 |
 | `jvmTest` | `LocalStorageTest.kt` | 9 |
 | `jvmTest` | `KeyboardShortcutTest.kt` | 6 |
 
 `KeyboardShortcutTest` is a headless Compose UI test. `LocalPreferencesTest` writes to a
-uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest` and
-`GitHubReviewsTest` run against an HTTP server on the loopback address; no test reaches the network, and
+uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest`,
+`GitHubReviewsTest` and `GitHubMergeTest` run against an HTTP server on the loopback address; no test reaches the network, and
 no test writes to a real host.
 The two storage tests work on files in a temporary folder.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in
