@@ -75,6 +75,28 @@ selects the first visible review.
 - `CheckLane` and `ReviewLane`: the board lanes, in the order failing, pending, unknown, passing.
 - `ReaderMove` and `ReaderTab`: the reader commands and tabs.
 
+### UnifiedDiff.kt
+
+`parseUnifiedDiff` reads the output of `git diff` into `FileDiff`s with hunks and numbered rows;
+`fileDiffOf` does the same for a host that sends the rows of a file apart from its names.
+
+- Added, deleted, renamed, copied, binary, empty and mode-only files are told apart. Quoted names are
+  decoded.
+- The counts in a hunk's header decide which lines are rows, so a row that looks like a header stays a
+  row.
+- Reading never fails. `DiffGap` says why rows are missing: the text was cut off, it is larger than
+  `DiffLimits`, it is not a two-sided diff, or the host sent nothing. Show such a file as incomplete.
+
+### ReviewDiff.kt
+
+`ReviewDiff` is all files of a review at one revision as one list of `DiffEntry` by index, for a
+reader that draws only what is in view.
+
+- `step` moves to the next or previous file or hunk and does not wrap.
+- `anchorAt` gives the `LineAnchor` of a row (review, revision, path, side, line), and `indexOf` finds
+  it again. An anchor of another review or revision leads nowhere, so a stale one cannot be used.
+- The window does not use either file yet.
+
 ### WindowAppearance.kt
 
 `resolveWindowMaterial(preference, capabilities, userReducesTransparency)` is a pure function
