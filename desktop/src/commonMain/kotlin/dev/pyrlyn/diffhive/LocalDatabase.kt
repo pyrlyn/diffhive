@@ -209,4 +209,51 @@ internal val SCHEMA = listOf(
             """,
         ),
     ),
+    Migration(
+        3,
+        listOf(
+            // The name of a draft on the sync server; null while it is only here.
+            "ALTER TABLE draft ADD COLUMN record TEXT",
+            "CREATE UNIQUE INDEX draft_record ON draft (record) WHERE record IS NOT NULL",
+            """
+            CREATE TABLE sync_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                scope TEXT,
+                cursor TEXT,
+                finished_at INTEGER,
+                problem TEXT
+            ) STRICT
+            """,
+            "INSERT INTO sync_state (id) VALUES (1)",
+            "CREATE TABLE sync_kind (kind TEXT PRIMARY KEY) STRICT, WITHOUT ROWID",
+            // `latest` and `value` are the newest state of the server; `version` is the one this device builds on.
+            """
+            CREATE TABLE sync_record (
+                id INTEGER PRIMARY KEY,
+                account_id INTEGER REFERENCES account (id) ON DELETE CASCADE,
+                kind TEXT NOT NULL,
+                record_id TEXT NOT NULL,
+                subject TEXT,
+                version INTEGER NOT NULL DEFAULT 0,
+                latest INTEGER NOT NULL DEFAULT 0,
+                value TEXT,
+                shown INTEGER NOT NULL DEFAULT 1 CHECK (shown IN (0, 1)),
+                UNIQUE (kind, record_id)
+            ) STRICT
+            """,
+            """
+            CREATE TABLE sync_change (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                record INTEGER NOT NULL REFERENCES sync_record (id) ON DELETE CASCADE,
+                mutation TEXT NOT NULL UNIQUE,
+                base INTEGER NOT NULL,
+                value TEXT,
+                modified_at INTEGER NOT NULL,
+                sent INTEGER NOT NULL DEFAULT 0 CHECK (sent IN (0, 1)),
+                refused INTEGER NOT NULL DEFAULT 0 CHECK (refused IN (0, 1))
+            ) STRICT
+            """,
+            "CREATE INDEX sync_change_record ON sync_change (record)",
+        ),
+    ),
 )

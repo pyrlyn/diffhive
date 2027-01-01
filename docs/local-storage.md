@@ -16,7 +16,8 @@ tested; the window does not open it yet, so the preview still forgets its state.
 | --- | --- |
 | `SqlDatabase` (common) | One connection: statement, query, transaction. The only part that differs between platforms. |
 | `migrate` and `SCHEMA` (common) | The tables and the steps between their versions |
-| `WorkspaceStore` (common) | All reads and writes of the app; no other code has SQL |
+| `WorkspaceStore` (common) | All reads and writes of the app |
+| `SyncStore` (common) | What waits for the sync server ([[sync-contract]]); no other code has SQL |
 | `JdbcDatabase`, `LocalStorage` (JVM) | SQLite through `sqlite-jdbc`, the place of the file, opening it |
 
 > [!note] Why not Room
@@ -35,6 +36,8 @@ Every table hangs on an account (host and login), so nothing of one account is r
 - Diffs, by revision: the names and the rows as the host sent them, parsed again when read.
 - Comments the host has, replaced as a whole by every read.
 - Drafts of the user, by revision. Saving one sends nothing.
+- Sync, when the user allowed it: the newest state of each record on the server and the changes it
+  does not have yet.
 - Submissions: what was confirmed and sent, and whether the host has it ([[sending-reviews]]).
 
 There is no column for a token or a password. Credentials belong in the secure storage of the

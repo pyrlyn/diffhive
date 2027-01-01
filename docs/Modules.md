@@ -27,6 +27,7 @@ flowchart LR
         E[GitHubMerge]
         L[LocalDatabase]
         O[HostConnection]
+        Y[SyncStore]
     end
     subgraph jvmMain
         M[Main]
@@ -60,7 +61,9 @@ flowchart LR
     I -- "refreshed" --> W
     I -- "save" --> T
     T -- "toWorkspace" --> W
+    T -- "change and outbox entry together" --> Y
     T --> L
+    Y --> L
     J -- "implements" --> L
 ```
 
@@ -166,6 +169,12 @@ yet.
 `WorkspaceStore` keeps the inbox, viewed marks, diffs, comments and drafts of each account in SQLite.
 `LocalDatabase.kt` holds the `SqlDatabase` interface it runs on, the tables and their migrations. The
 rules are in [[local-storage]]. The window does not use them yet.
+
+### Sync.kt and SyncStore.kt
+
+`Sync.kt` has the kinds of data that may be synced, the records and changes, and what happens when two
+devices changed one draft. `SyncStore` is the outbox and the state of the server. `WorkspaceStore` takes one as an
+option and queues marks and drafts in it. Nothing creates one yet. The rules are in [[sync-contract]].
 
 ### GitHubApi.kt
 
@@ -275,6 +284,7 @@ each system.
 | `jvmTest` | `HostConnectionTest.kt` | 8 |
 | `jvmTest` | `LocalPreferencesTest.kt` | 1 |
 | `jvmTest` | `WorkspaceStoreTest.kt` | 11 |
+| `jvmTest` | `SyncStoreTest.kt` | 19 |
 | `jvmTest` | `LocalStorageTest.kt` | 9 |
 | `jvmTest` | `KeyboardShortcutTest.kt` | 6 |
 
@@ -282,6 +292,6 @@ each system.
 uniquely named disposable preferences node and removes it afterwards. `GitHubInboxTest`,
 `GitHubReviewsTest`, `GitHubMergeTest` and `GitHubContractTest` run against an HTTP server on the loopback address; no test reaches the network, and
 no test writes to a real host.
-The two storage tests work on files in a temporary folder.
+The storage and sync tests work on files in a temporary folder; the sync server is in memory.
 How to run the tests is in [[Build]]. The rules the tests protect are written down in
 [[review-reader-contract]].

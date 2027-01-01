@@ -20,6 +20,7 @@ Diffhive is its own cross-platform, local-first review workbench, not a Shepherd
 - Provider adapter next: pagination, rate limits, account isolation, explicit capability discovery; no credentials in app database. Separate read-only operations from explicit writes; no shell interpolation.
 - Diff model next: binary/renamed/truncated file representation, anchors keyed by path, side, line and exact revision. [GitHub review comment contract](https://docs.github.com/en/rest/pulls/comments) identifies commit and diff side/line; do not send stale anchors.
 - SQLite: offline cache and durable local drafts exist behind the window ([[local-storage]]); so does the outbox for reviews ([[sending-reviews]]), with remote-authoritative results. Do not send a draft until user confirms. Ambiguous network results require reconciliation, not blind retries.
+- Sync between devices ([[sync-contract]]): only the user's own marks, drafts and preferences, through the shared pyrlyn protocol. Off until the user allows a kind; there is no server yet.
 - Merging ([[checks-and-merge]], not in the window yet): expected head and current server policies, explicit review/confirmation, no policy bypass. Remote confirmed merge is the only completed state.
 - Local editor links are future work with explicit configured paths/arguments, not arbitrary commands from PR content. No AI by default.
 

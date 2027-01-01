@@ -24,6 +24,7 @@ current code is an offline preview that runs on synthetic data. Start with [[Ove
 - [[local-storage|Local storage]]: what is kept on the computer, for how long, and how the tables change.
 - [[sending-reviews|Sending reviews]]: how a review is confirmed, sent once and found again.
 - [[checks-and-merge|Checks and merging]]: what blocks a merge, and when it counts as done.
+- [[sync-contract|Sync contract]]: what may move between the user's devices, and by which rules.
 - [[host-adapters|Host adapters]]: what a code host has to offer, and how one is added.
 - [[release-readiness|Release readiness]]: what is missing for a first package, and who decides it.
 - [[shared-ui-reuse|Shared UI reuse audit]]: which shared pyrlyn UI packages could be reused, and

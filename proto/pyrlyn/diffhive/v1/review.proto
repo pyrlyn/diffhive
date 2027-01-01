@@ -1,0 +1,67 @@
+syntax = "proto3";
+
+// Diffhive's sync record payloads. Identity, conflict and privacy rules: docs/sync-contract.md.
+package pyrlyn.diffhive.v1;
+
+// The review a payload belongs to, as one account on one host sees it.
+message ReviewRef {
+  // Host name without a scheme, for example "github.com".
+  string host = 1;
+  // Login of the host account, in the host's own spelling.
+  string account = 2;
+  // Owner of the repository; several groups are separated by "/".
+  string owner = 3;
+  // Repository name.
+  string repository = 4;
+  // Number of the pull request; always positive.
+  uint32 number = 5;
+}
+
+// The user has viewed one file at one revision: the payload of sync records of kind "viewed".
+// Taking the mark back deletes the record. The record id is the lowercase hex SHA-256 of `host NUL
+// account NUL owner NUL repository NUL number NUL revision NUL path`, with owner and repository in
+// lowercase, so the same mark made on two devices is one record.
+message ViewedFile {
+  ReviewRef review = 1;
+  // Commit the file was viewed at. The mark says nothing about another commit.
+  string revision = 2;
+  // Path of the file at that commit.
+  string path = 3;
+}
+
+// Which version of the file a line number counts in.
+enum DiffSide {
+  DIFF_SIDE_UNSPECIFIED = 0;
+  DIFF_SIDE_OLD = 1;
+  DIFF_SIDE_NEW = 2;
+}
+
+// One line of a diff.
+message LineAnchor {
+  string path = 1;
+  DiffSide side = 2;
+  // Counted from 1.
+  uint32 line = 3;
+}
+
+// Text the user wrote and has not sent to the host: the payload of sync records of kind "draft". The
+// record id is a random UUID. Syncing a draft never sends it to the host.
+message Draft {
+  ReviewRef review = 1;
+  // Commit the draft was written at.
+  string revision = 2;
+  string body = 3;
+  // A draft for the whole review has neither.
+  oneof place {
+    LineAnchor line = 4;
+    // Id of the first comment of the thread this draft answers.
+    int64 reply_to = 5;
+  }
+}
+
+// How the user likes the window: the payload of the one sync record of kind "preferences", with the id
+// "window".
+message Preferences {
+  // The form of `ReviewViewPreferencesCodec`, which carries its own version.
+  string encoded = 1;
+}
