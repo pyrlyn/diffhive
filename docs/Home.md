@@ -26,6 +26,7 @@ current code is an offline preview that runs on synthetic data. Start with [[Ove
 - [[checks-and-merge|Checks and merging]]: what blocks a merge, and when it counts as done.
 - [[sync-contract|Sync contract]]: what may move between the user's devices, and by which rules.
 - [[host-adapters|Host adapters]]: what a code host has to offer, and how one is added.
+- [[accessibility|Accessibility]]: contrast, shortcuts and spoken names, and what is not checked yet.
 - [[release-readiness|Release readiness]]: what is missing for a first package, and who decides it.
 - [[shared-ui-reuse|Shared UI reuse audit]]: which shared pyrlyn UI packages could be reused, and
   what blocks that today.

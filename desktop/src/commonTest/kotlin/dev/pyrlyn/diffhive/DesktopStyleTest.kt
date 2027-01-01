@@ -1,6 +1,5 @@
 package dev.pyrlyn.diffhive
 
-import kotlin.math.pow
 import kotlin.test.*
 
 class DesktopStyleTest {
@@ -21,18 +20,11 @@ class DesktopStyleTest {
     }
 
     @Test fun readableTextHasContrastOnEveryHost() {
-        fun luminance(color: Long): Double {
-            fun channel(shift: Int): Double {
-                val value = ((color shr shift) and 255).toDouble() / 255
-                return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
-            }
-            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
-        }
         for (host in DesktopHost.entries) {
             val s = WorkspaceStyle.forHost(host)
             for (background in listOf(s.canvas, s.panel, s.rail, s.selected)) {
                 for (foreground in listOf(s.text, s.muted)) {
-                    assertTrue((luminance(background) + 0.05) / (luminance(foreground) + 0.05) >= 4.5)
+                    assertTrue(contrast(foreground, background) >= 4.5)
                 }
             }
         }

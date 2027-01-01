@@ -15,8 +15,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.awtEventOrNull
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -107,28 +110,23 @@ internal class DiffhiveApp(
     }
 
     fun handleShortcut(event: KeyEvent): Boolean {
-        val commandPressed = event.isCtrlPressed || event.isMetaPressed
-        if (event.type != KeyEventType.KeyDown || !commandPressed) return false
-        if (searchFocused && editsSearchText(event)) return false
-        return when (event.key) {
-            Key.J -> { update(state.moveReader(ReaderMove.NEXT_REVIEW)); true }
-            Key.K -> { update(state.moveReader(ReaderMove.PREVIOUS_REVIEW)); true }
-            Key.DirectionRight -> { update(state.moveReader(ReaderMove.NEXT_FILE)); true }
-            Key.DirectionLeft -> { update(state.moveReader(ReaderMove.PREVIOUS_FILE)); true }
-            Key.I -> { update(state.toggleBoard()); true }
-            else -> false
-        }
+        if (event.type != KeyEventType.KeyDown) return false
+        val shortcut = event.chord()?.let { shortcutFor(it, host, editingText = searchFocused) } ?: return false
+        update(shortcut.apply(state))
+        return true
     }
 
-    /**
-     * Ctrl/Command combinations that belong to the focused search field: on macOS Command+Left/Right
-     * move to the line start/end and Control+K deletes to the line end; on Windows and Linux
-     * Ctrl+Left/Right move by word. Every other shortcut keeps working while the query is edited.
-     */
-    private fun editsSearchText(event: KeyEvent): Boolean = when (event.key) {
-        Key.DirectionLeft, Key.DirectionRight -> true
-        Key.K -> host == DesktopHost.MACOS && event.isCtrlPressed
-        else -> false
+    private fun KeyEvent.chord(): KeyChord? {
+        val known = when (key) {
+            Key.J -> ShortcutKey.J
+            Key.K -> ShortcutKey.K
+            Key.I -> ShortcutKey.I
+            Key.DirectionLeft -> ShortcutKey.LEFT
+            Key.DirectionRight -> ShortcutKey.RIGHT
+            else -> return null
+        }
+        val alt = isAltPressed || awtEventOrNull?.isAltGraphDown == true
+        return KeyChord(known, control = isCtrlPressed, command = isMetaPressed, alt = alt)
     }
 
     @Composable
@@ -245,13 +243,6 @@ private fun laneLabel(lane: CheckLane): String = when (lane) {
     CheckLane.PASSING -> "Passing checks"
 }
 
-private fun laneColor(lane: CheckLane): Color = when (lane) {
-    CheckLane.FAILING -> Color(0xFFFBE6E7)
-    CheckLane.PENDING -> Color(0xFFE5EEFF)
-    CheckLane.UNKNOWN -> Color(0xFFECEEF0)
-    CheckLane.PASSING -> Color(0xFFE4F4E8)
-}
-
 @Composable
 private fun ReviewBoard(state: Workspace, update: (Workspace) -> Unit) {
     val s = workspaceStyle
@@ -270,7 +261,7 @@ private fun ReviewBoard(state: Workspace, update: (Workspace) -> Unit) {
                         Panel(Modifier.width(laneWidth).height(123.dp)) {
                             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("${laneLabel(lane.lane)} · ${lane.items.size}",
-                                    Modifier.fillMaxWidth().background(laneColor(lane.lane)).padding(7.dp),
+                                    Modifier.fillMaxWidth().background(checkPaint(lane.lane.evidence).fill.color).padding(7.dp),
                                     fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = s.text.color)
                                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp),
                                     verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -278,7 +269,7 @@ private fun ReviewBoard(state: Workspace, update: (Workspace) -> Unit) {
                                     lane.items.forEach { item ->
                                         SharedChoice("#${item.key.number} ${item.title}", item.key == state.selected,
                                             { update(state.select(item.key)) }, Modifier.fillMaxWidth(), ChoiceSurface.CARD,
-                                            detail = item.key.repo)
+                                            detail = item.key.repo, description = spokenReview(item))
                                     }
                                 }
                             }
@@ -316,10 +307,10 @@ private fun Reader(state: Workspace, update: (Workspace) -> Unit, modifier: Modi
                     Text("${item.key.owner}/${item.key.repo} · ${item.author} · ${item.files.size} files",
                         Modifier.weight(1f), color = s.muted.color, fontSize = 12.sp)
                     SharedAction("Previous", { update(state.moveReader(ReaderMove.PREVIOUS_REVIEW)) },
-                        enabled = state.visible.indexOf(item) > 0)
+                        enabled = state.visible.indexOf(item) > 0, description = "Previous review")
                     Spacer(Modifier.width(5.dp))
                     SharedAction("Next", { update(state.moveReader(ReaderMove.NEXT_REVIEW)) },
-                        enabled = state.visible.indexOf(item) < state.visible.lastIndex)
+                        enabled = state.visible.indexOf(item) < state.visible.lastIndex, description = "Next review")
                 }
                 Text(item.summary, color = s.muted.color, fontSize = 12.sp)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
@@ -348,7 +339,8 @@ private fun Reader(state: Workspace, update: (Workspace) -> Unit, modifier: Modi
                             SharedAction("Next file", { update(state.moveReader(ReaderMove.NEXT_FILE)) }, enabled = state.fileIndex < item.files.lastIndex)
                             Spacer(Modifier.weight(1f))
                             SharedAction(if (state.isViewed) "Viewed ✓" else "Mark viewed", { update(state.toggleViewed()) },
-                                enabled = state.activeFile != null)
+                                enabled = state.activeFile != null,
+                                description = state.activeFile?.let { spokenViewedAction(it.path, state.isViewed) })
                         }
                     }
                     ReaderTab.CHECKS -> CheckEvidence(item, Modifier.weight(1f).fillMaxWidth())
@@ -365,7 +357,8 @@ private fun FileChips(state: Workspace, update: (Workspace) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         state.active?.files?.forEachIndexed { index, file ->
             SharedChoice(file.path.substringAfterLast('/'), state.fileIndex == index,
-                { update(state.selectFile(index)) }, surface = ChoiceSurface.CARD)
+                { update(state.selectFile(index)) }, surface = ChoiceSurface.CARD,
+                description = spokenFile(file.path, state.isViewed(file)))
         }
     }
 }
@@ -380,10 +373,10 @@ private fun Outline(state: Workspace, update: (Workspace) -> Unit, modifier: Mod
             LazyColumn(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 val files = state.active?.files.orEmpty()
                 itemsIndexed(files) { index, file ->
-                    val reviewed = state.active?.let { RevisionKey(it.key, it.revision, file.path) in state.viewed } == true
+                    val reviewed = state.isViewed(file)
                     SharedChoice((if (reviewed) "✓ " else "") + file.path.substringAfterLast('/'),
                         state.fileIndex == index, { update(state.selectFile(index)) }, Modifier.fillMaxWidth(),
-                        ChoiceSurface.CARD, detail = file.path)
+                        ChoiceSurface.CARD, detail = file.path, description = spokenFile(file.path, reviewed))
                 }
             }
         }
@@ -403,12 +396,13 @@ private fun DiffEvidence(state: Workspace, modifier: Modifier) {
             if (file != null) SelectionContainer {
                 LazyColumn(Modifier.fillMaxSize().background(s.panel.color)) {
                     itemsIndexed(file.lines) { index, line ->
-                        val (prefix, color) = when (line.kind) {
-                            DiffKind.CONTEXT -> " " to s.panel.color
-                            DiffKind.ADDED -> "+" to Color(0xFFE6F5EB)
-                            DiffKind.REMOVED -> "−" to Color(0xFFFBE8E7)
+                        val prefix = when (line.kind) {
+                            DiffKind.CONTEXT -> " "
+                            DiffKind.ADDED -> "+"
+                            DiffKind.REMOVED -> "−"
                         }
-                        Row(Modifier.fillMaxWidth().background(color).padding(horizontal = 6.dp, vertical = 4.dp),
+                        Row(Modifier.fillMaxWidth().background(diffFill(line.kind, s).color).padding(horizontal = 6.dp, vertical = 4.dp)
+                            .semantics(mergeDescendants = true) { contentDescription = spokenDiffLine(index + 1, line) },
                             horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text((index + 1).toString(), Modifier.width(27.dp), color = s.muted.color, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                             Text(prefix, color = s.text.color, fontFamily = FontFamily.Monospace, fontSize = 12.sp)

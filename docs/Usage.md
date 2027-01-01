@@ -13,7 +13,8 @@ and everything shown is synthetic fixture data.
 
 ## Keyboard shortcuts
 
-Hold Ctrl or Command with each key.
+Hold Ctrl or Command with each key. Together with Alt, Option or AltGr nothing happens, so that AltGr
+can type characters.
 
 | Keys | Action |
 | --- | --- |

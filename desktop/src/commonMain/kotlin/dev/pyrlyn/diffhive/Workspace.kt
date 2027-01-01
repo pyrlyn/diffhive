@@ -65,6 +65,9 @@ data class Workspace(
     val activeFile: ReviewFile? get() = active?.files?.getOrNull(fileIndex)
     val isViewed: Boolean get() = activeRevisionKey()?.let { it in viewed } ?: false
 
+    /** Whether [file] of the active review is marked at its revision. */
+    fun isViewed(file: ReviewFile): Boolean = active?.let { RevisionKey(it.key, it.revision, file.path) in viewed } == true
+
     private fun activeRevisionKey(): RevisionKey? =
         active?.let { item -> activeFile?.let { RevisionKey(item.key, item.revision, it.path) } }
 
