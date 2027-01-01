@@ -54,18 +54,21 @@ data class StoredInbox(
 /**
  * The local copy of the workspace. Everything is stored below the account that saw it, and every change is one
  * transaction. The host stays the authority for what it sent; only viewed marks and drafts are the user's own, so
- * nothing but [deleteAccount] removes a draft the user did not delete. Calls block: keep them off the UI thread.
+ * nothing but [deleteAccount] removes a draft the user did not delete. With [sync] their changes are queued in the same
+ * transaction; it has to be on the same database. Calls block: keep them off the UI thread.
  */
 class WorkspaceStore(
     private val db: SqlDatabase,
     private val now: () -> Long,
     private val limits: StoreLimits = StoreLimits(),
+    private val sync: SyncStore? = null,
 ) {
     /**
      * Takes over a finished read, as [refreshed] does for the window: a repository that failed keeps what it had, and
      * one that is no longer selected leaves the inbox.
      */
     fun save(result: InboxResult.Loaded) = db.transaction {
+        val accounts = db.number("SELECT count(*) FROM account")
         val account = accountId(result.host, result.account)
         val kept = result.repositories.filterIsInstance<RepositoryInbox.Failed>().map { it.repository }
         val listed = db.query(
@@ -78,6 +81,7 @@ class WorkspaceStore(
         result.repositories.forEachIndexed { index, answer ->
             if (answer is RepositoryInbox.Loaded) saveRepository(account, index, answer) else move(account, index, answer.repository)
         }
+        sync?.arrived(newAccount = db.number("SELECT count(*) FROM account") > accounts)
     }
 
     private fun saveRepository(account: Long, index: Int, answer: RepositoryInbox.Loaded) {
@@ -172,7 +176,7 @@ class WorkspaceStore(
         val review = reviewId(file.key) ?: return@transaction false
         val statement = if (viewed) "INSERT OR IGNORE INTO viewed_file (review_id, revision, path) VALUES (?, ?, ?)"
         else "DELETE FROM viewed_file WHERE review_id = ? AND revision = ? AND path = ?"
-        db.execute(statement, review, file.revision, file.path)
+        if (db.execute(statement, review, file.revision, file.path) == 1) sync?.viewed(file, viewed)
         true
     }
 
@@ -262,6 +266,7 @@ class WorkspaceStore(
             val changed = db.execute(
                 "UPDATE draft SET body = ?, changed_at = ? WHERE id = ? AND review_id = ?", draft.body, now(), draft.id, review,
             )
+            if (changed == 1) sync?.draftChanged(draft.id)
             return@transaction draft.takeIf { changed == 1 }
         }
         db.execute(
@@ -269,7 +274,9 @@ class WorkspaceStore(
             review, draft.revision, draft.anchor?.path, draft.anchor?.side?.name, draft.anchor?.line, draft.replyTo,
             draft.body, now(),
         )
-        draft.copy(id = db.number("SELECT last_insert_rowid()"))
+        val id = db.number("SELECT last_insert_rowid()")
+        sync?.draftChanged(id)
+        draft.copy(id = id)
     }
 
     /** Drafts of every revision, oldest first. A draft whose line cannot be read keeps its text and loses the line. */
@@ -284,8 +291,12 @@ class WorkspaceStore(
         }
     }
 
-    fun deleteDraft(key: ReviewKey, id: Long): Boolean =
-        reviewId(key)?.let { db.execute("DELETE FROM draft WHERE id = ? AND review_id = ?", id, it) == 1 } ?: false
+    fun deleteDraft(key: ReviewKey, id: Long): Boolean = db.transaction {
+        val review = reviewId(key) ?: return@transaction false
+        if (db.number("SELECT count(*) FROM draft WHERE id = ? AND review_id = ?", id, review) == 0L) return@transaction false
+        sync?.draftDeleted(id)
+        db.execute("DELETE FROM draft WHERE id = ?", id) == 1
+    }
 
     /**
      * Removes reviews that left the inbox longer than [StoreLimits.seenSeconds] ago, with their marks, diffs and
@@ -379,8 +390,17 @@ class WorkspaceStore(
         if (db.execute("UPDATE submission SET state = 'SENT', remote_id = ? WHERE id = ? AND state = 'OPEN'", remoteId, id) == 0) {
             return@transaction false
         }
-        db.execute("DELETE FROM draft WHERE (id, body) IN (SELECT draft_id, body FROM submission WHERE id = ?)", id)
-        db.execute("DELETE FROM draft WHERE (id, body) IN (SELECT draft_id, body FROM submission_comment WHERE submission_id = ?)", id)
+        val sent = db.query(
+            """
+            SELECT id FROM draft WHERE (id, body) IN (SELECT draft_id, body FROM submission WHERE id = ?)
+                OR (id, body) IN (SELECT draft_id, body FROM submission_comment WHERE submission_id = ?)
+            """,
+            id, id,
+        ) { it.long(0)!! }
+        for (draft in sent) {
+            sync?.draftDeleted(draft)
+            db.execute("DELETE FROM draft WHERE id = ?", draft)
+        }
         true
     }
 
@@ -411,13 +431,13 @@ class WorkspaceStore(
 fun StoredInbox.toWorkspace(preferences: ReviewViewPreferences = ReviewViewPreferences()): Workspace =
     Workspace(items, viewed = viewed, viewPreferences = preferences)
 
-private fun anchorOf(key: ReviewKey, revision: String?, path: String?, side: String?, line: Long?): LineAnchor? {
+internal fun anchorOf(key: ReviewKey, revision: String?, path: String?, side: String?, line: Long?): LineAnchor? {
     val known = named<DiffSide>(side)
     return if (revision == null || path == null || known == null || line == null || line !in 1..Int.MAX_VALUE) null
     else LineAnchor(key, revision, path, known, line.toInt())
 }
 
-private inline fun <reified T : Enum<T>> named(name: String?): T? = enumValues<T>().firstOrNull { it.name == name }
+internal inline fun <reified T : Enum<T>> named(name: String?): T? = enumValues<T>().firstOrNull { it.name == name }
 
 /** For a row that SQLite holds but the model refuses; the tables refuse most of them already. */
 private inline fun <T : Any> orNull(read: () -> T?): T? = try {
