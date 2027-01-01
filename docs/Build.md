@@ -15,6 +15,7 @@ tags:
 | Gradle | 9.9.4 | [README](../README.md) and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 | Kotlin Multiplatform plugin | 2.4.21 | `desktop/build.gradle.kts` |
 | Compose Multiplatform plugin | 1.12.2 | `desktop/build.gradle.kts` |
+| kotlinx-serialization-json | 1.13.0 | `desktop/build.gradle.kts` |
 | kotlinx-coroutines-swing | 1.10.2 | `desktop/build.gradle.kts` |
 | Compose UI test (`ui-test-junit4`, tests only) | 1.12.2 | `desktop/build.gradle.kts` |
 
@@ -50,6 +51,14 @@ Open the window, print a marker line and exit:
 ```sh
 gradle :desktop:run --args=--window-smoke
 ```
+
+Read the configured GitHub inbox once, without a window ([[Usage#Read the GitHub inbox once]]):
+
+```sh
+gradle :desktop:run --args=--inbox-smoke
+```
+
+CI does not run it, because it needs a token. The tests use a local HTTP server instead.
 
 There is no lint or formatting task configured.
 
