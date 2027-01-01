@@ -42,6 +42,9 @@ class FakeGitHub : AutoCloseable {
     /** Runs when a write arrives, before it is handled. */
     var onWrite: () -> Unit = {}
 
+    /** Runs when the reviews were looked up, before the answer leaves. */
+    var onLook: () -> Unit = {}
+
     private val pull = "/repos/example/atlas/pulls/7"
 
     init {
@@ -77,7 +80,11 @@ class FakeGitHub : AutoCloseable {
                 exchange.answer(200, """{"allow_squash_merge":true,"allow_rebase_merge":false,"allow_merge_commit":true}""")
             path == "/repos/example/atlas/commits/$head/check-runs" -> exchange.page(checkRuns, "check_runs")
             path == "/repos/example/atlas/commits/$head/status" -> exchange.page(statuses, "statuses")
-            path == "$pull/reviews" -> exchange.answer(200, JsonArray(reviews).toString())
+            path == "$pull/reviews" -> {
+                val rows = JsonArray(reviews.toList()).toString()
+                onLook()
+                exchange.answer(200, rows)
+            }
             path == "$pull/comments" -> exchange.answer(200, JsonArray(comments).toString())
             path.startsWith("$pull/reviews/") -> {
                 val id = path.removePrefix("$pull/reviews/").removeSuffix("/comments")

@@ -330,12 +330,14 @@ class WorkspaceStore(
     }
 
     /**
-     * Writes down that [submission] is about to be sent. [known] are the same submissions the host already has. Null
-     * when the review is unknown or another submission of it is still open, in this window or another.
+     * Writes down that [submission] is about to be sent. [known] are the same submissions the host already has, asked
+     * for after [last] was read with [lastSubmission]. Null when the review is unknown or another submission of it is
+     * open or was started since [last], in this window or another: [known] may miss that one.
      */
-    internal fun openSubmission(submission: Submission, known: Set<Long>): Long? = db.transaction {
+    internal fun openSubmission(submission: Submission, known: Set<Long>, last: Long): Long? = db.transaction {
         val review = reviewId(submission.key) ?: return@transaction null
-        if (db.number("SELECT count(*) FROM submission WHERE review_id = ? AND state = 'OPEN'", review) > 0) return@transaction null
+        val busy = db.number("SELECT count(*) FROM submission WHERE review_id = ? AND (state = 'OPEN' OR id > ?)", review, last)
+        if (busy > 0) return@transaction null
         val content = submission as? Submission.Review
         db.execute(
             """
@@ -354,6 +356,12 @@ class WorkspaceStore(
         }
         known.forEach { db.execute("INSERT INTO submission_known (submission_id, remote_id) VALUES (?, ?)", id, it) }
         id
+    }
+
+    /** The newest submission of this review, whatever became of it. 0 when there was none. */
+    internal fun lastSubmission(key: ReviewKey): Long {
+        val review = reviewId(key) ?: return 0
+        return db.number("SELECT coalesce(max(id), 0) FROM submission WHERE review_id = ?", review)
     }
 
     /** The submission of this review whose result is not known, also after a restart. */

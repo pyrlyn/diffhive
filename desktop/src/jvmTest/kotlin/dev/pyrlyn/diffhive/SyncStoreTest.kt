@@ -341,7 +341,7 @@ class SyncStoreTest {
         val draft = one.write("Looks good")
         everyone()
         val review = assertIs<Prepared.Ready>(prepareReview(key, "r7", Verdict.COMMENT, listOf(draft))).preview.submission
-        one.store.closeAsSent(assertNotNull(one.store.openSubmission(review, emptySet())), 1)
+        one.store.closeAsSent(assertNotNull(one.store.openSubmission(review, emptySet(), last = 0)), 1)
         everyone()
         assertEquals(emptyList(), one.texts() + two.texts())
     }

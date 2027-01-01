@@ -35,7 +35,7 @@ Diffhive is its own cross-platform, local-first review workbench, not a Shepherd
 7. #8 Accessibility and desktop smoke/packaging.
 8. #9 Additional provider and release preparation.
 
-Each task moves only after independent passing verification. This repo is private; public release and licensing choices remain owner decisions. No feature in the prototype should be mistaken for a working hosted integration.
+Each task moves only after independent passing verification. The repository is public and has no license file; the first release and the license remain owner decisions. No feature in the prototype should be mistaken for a working hosted integration.
 
 ## Platform-adaptive presentation
 

@@ -21,7 +21,8 @@ against a local server; the window has no button for them yet.
    account of the token and the head of the pull request are read again. Another account or new
    commits stop it. GitHub also gets the exact commit, so a commit that arrives in that moment does
    not take the review.
-4. **Written down before it is sent.** One submission per review can be open, in all windows together.
+4. **Written down before it is sent.** One submission per review can be open, in all windows together. One
+   that another window started while this one asked the host makes this press `Busy` too.
    A second press finds it open and sends nothing.
 5. **Never repeated by itself.** When the answer is lost, the submission stays open and is looked up.
 
