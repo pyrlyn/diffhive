@@ -211,6 +211,12 @@ support, explicit translucent, system preference. Any unknown input resolves to 
 - `preferredUiFont`: picks the first installed font from a per-host candidate list (SF Pro on
   macOS, Segoe UI on Windows, Cantarell on Linux) or returns null for the platform default.
 
+### ControlPaint.kt, Shortcuts.kt and SpokenLabels.kt
+
+The colours of buttons, choices, badges and diff rows in every state, the meaning of every key combination and the names for screen
+readers. They are here and not in the renderer so that tests can check all of them. The rules are in
+[[accessibility]].
+
 ## jvmMain: desktop application
 
 Path: [`desktop/src/jvmMain/kotlin/dev/pyrlyn/diffhive/`](../desktop/src/jvmMain/kotlin/dev/pyrlyn/diffhive).
@@ -222,8 +228,8 @@ Depends on `commonMain`, Compose for Desktop for the current operating system an
 The entry point `main` (main class `dev.pyrlyn.diffhive.MainKt`) opens one window with the normal
 operating-system decorations and connects it to `DiffhiveApp`. `DiffhiveApp` detects the host,
 loads the saved preferences, creates the state from `demoWorkspace()`, draws the themed content
-and handles the keyboard shortcuts in `handleShortcut`. While the search field is focused,
-`handleShortcut` leaves the combinations that edit text to the field. The UI tests render the same
+and passes key presses to `shortcutFor` in `handleShortcut`. While the search field is focused, the
+combinations that edit text stay with the field. The UI tests render the same
 class, so they use the same shortcut routing as the window. The private composables
 `Workbench`, `ReviewBoard`, `Reader`, `Outline`, `FileChips`, `DiffEvidence`, `Discussion`,
 `CheckEvidence` and `SettingsPanel` draw the screen from the current `Workspace` and report
@@ -239,9 +245,9 @@ effective appearance is always opaque.
 
 The controls used by every screen: `SharedAction` (button), `SharedChoice` (navigation item,
 card, tab, segment or radio), `SharedCheckbox`, `SharedSegments`, `SharedSearch` and
-`SharedStatus`. `SharedSearch` reports its focus, which the shortcut routing uses. Their
-metrics depend on the host. `LocalStyle` and `LocalHost` carry the style tokens and the host
-through the composition.
+`SharedStatus`. `SharedSearch` reports its focus, which the shortcut routing uses. Their metrics
+depend on the host, and the colours of buttons, choices and badges come from `ControlPaint.kt`.
+`LocalStyle` and `LocalHost` carry the style tokens and the host through the composition.
 
 ### LocalPreferences.kt
 
@@ -271,6 +277,9 @@ each system.
 | `commonTest` | `ReviewNavigationTest.kt` | 8 |
 | `commonTest` | `WindowAppearanceTest.kt` | 8 |
 | `commonTest` | `DesktopStyleTest.kt` | 5 |
+| `commonTest` | `ControlPaintTest.kt` | 5 |
+| `commonTest` | `ShortcutsTest.kt` | 6 |
+| `commonTest` | `SpokenLabelsTest.kt` | 6 |
 | `commonTest` | `InboxTest.kt` | 5 |
 | `commonTest` | `UnifiedDiffTest.kt` | 10 |
 | `commonTest` | `ReviewDiffTest.kt` | 5 |

@@ -36,9 +36,6 @@ internal val LocalHost = staticCompositionLocalOf { DesktopHost.OTHER }
 internal val workspaceStyle: WorkspaceStyle @Composable get() = LocalStyle.current
 internal val Long.color: Color get() = Color(this)
 
-internal enum class ActionTone { PRIMARY, SECONDARY, DESTRUCTIVE }
-internal enum class ChoiceSurface { NAVIGATION, CARD, TAB, SEGMENT, RADIO }
-
 private data class ControlMetrics(val radius: Int, val height: Int, val horizontal: Int, val badgeRadius: Int)
 
 private fun metrics(host: DesktopHost): ControlMetrics = when (host) {
@@ -65,33 +62,17 @@ internal fun SharedAction(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(m.radius.dp)
-    val accent = if (tone == ActionTone.DESTRUCTIVE) Color(0xFFBF262B) else s.accent.color
-    val neutral = tone == ActionTone.SECONDARY
-    val fill = when {
-        !enabled -> Color(0xFFE6E7E9)
-        neutral && pressed -> Color(0xFFD7DCE4)
-        neutral && hovered -> Color(0xFFECEFF4)
-        neutral -> s.panel.color
-        pressed -> Color(0xFF123D91).takeIf { tone == ActionTone.PRIMARY } ?: Color(0xFF8F1D20)
-        hovered -> accent.copy(alpha = 0.86f)
-        else -> accent
-    }
-    val ink = when {
-        !enabled -> Color(0xFF666C75)
-        neutral -> s.text.color
-        else -> Color.White
-    }
-    val stroke = if (focused) s.accent.color else if (neutral) s.border.color else fill
+    val paint = actionPaint(s, tone, ControlState(enabled, hovered, pressed, focused))
     Box(
         modifier.heightIn(min = m.height.dp)
-            .clip(shape).background(fill).border(if (focused) 2.dp else 1.dp, stroke, shape)
+            .clip(shape).background(paint.fill.color).border(if (focused) 2.dp else 1.dp, paint.edge.color, shape)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled,
                 role = Role.Button, onClick = onClick)
             .then(if (description == null) Modifier else Modifier.semantics { contentDescription = description })
             .padding(horizontal = m.horizontal.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = ink, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+        Text(label, color = paint.ink.color, fontWeight = FontWeight.Medium, fontSize = 12.sp)
     }
 }
 
@@ -105,6 +86,7 @@ internal fun SharedChoice(
     surface: ChoiceSurface = ChoiceSurface.CARD,
     enabled: Boolean = true,
     detail: String? = null,
+    description: String? = null,
 ) {
     val s = workspaceStyle
     val host = LocalHost.current
@@ -114,39 +96,26 @@ internal fun SharedChoice(
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(m.radius.dp)
-    val strong = selected && (surface == ChoiceSurface.SEGMENT ||
-        (surface == ChoiceSurface.NAVIGATION && host == DesktopHost.MACOS))
-    val underline = selected && surface == ChoiceSurface.TAB && host == DesktopHost.WINDOWS
-    val fill = when {
-        !enabled -> s.canvas.color
-        strong -> s.accent.color
-        pressed -> Color(0xFFDCE3ED)
-        selected && !underline -> s.selected.color
-        hovered -> Color(0xFFECEFF4)
-        else -> Color.Transparent
-    }
-    val ink = when {
-        !enabled -> s.muted.color
-        strong -> Color.White
-        else -> s.text.color
-    }
+    val paint = choicePaint(s, host, surface, selected, ControlState(enabled, hovered, pressed, focused))
+    // The drawn radio button is part of the text and would be read as a symbol.
+    val spoken = description ?: label.takeIf { surface == ChoiceSurface.RADIO }
     val role = when (surface) {
         ChoiceSurface.RADIO -> Role.RadioButton
         ChoiceSurface.TAB, ChoiceSurface.SEGMENT -> Role.Tab
         else -> Role.Button
     }
-    val border = if (focused || selected && surface == ChoiceSurface.CARD) s.accent.color else Color.Transparent
     Column(
         modifier.heightIn(min = m.height.dp)
-            .clip(shape).background(fill).border(if (focused) 2.dp else 1.dp, border, shape)
+            .clip(shape).background(paint.control.fill.color).border(if (focused) 2.dp else 1.dp, paint.control.edge.color, shape)
             .selectable(selected, interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = onSelect)
+            .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
             .padding(horizontal = m.horizontal.dp, vertical = 6.dp),
     ) {
         Text(if (surface == ChoiceSurface.RADIO) (if (selected) "◉  " else "○  ") + label else label,
-            color = ink, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = paint.control.ink.color, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        detail?.let { Text(it, color = if (strong) Color.White else s.muted.color, fontSize = 11.sp) }
-        if (underline) Box(Modifier.fillMaxWidth().height(2.dp).background(s.accent.color))
+        detail?.let { Text(it, color = paint.detail.color, fontSize = 11.sp) }
+        if (paint.underline) Box(Modifier.fillMaxWidth().height(2.dp).background(s.accent.color))
     }
 }
 
@@ -159,6 +128,7 @@ internal fun SharedCheckbox(label: String, checked: Boolean, onChange: (Boolean)
     Row(
         modifier.clip(shape).border(if (focused) 2.dp else 1.dp, if (focused) s.accent.color else Color.Transparent, shape)
             .toggleable(checked, interactionSource = interaction, indication = null, role = Role.Checkbox, onValueChange = onChange)
+            .semantics { contentDescription = label }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -228,22 +198,17 @@ internal fun SharedSearch(
     )
 }
 
-internal fun checkLabel(state: CheckState): String = when (state) {
-    CheckState.PASSING -> "CI passed"
-    CheckState.PENDING -> "CI pending"
-    CheckState.FAILING -> "CI failed"
-    CheckState.UNKNOWN -> "CI unknown"
-}
-
 @Composable
 internal fun SharedStatus(state: CheckState, modifier: Modifier = Modifier) {
-    val (fill, ink, symbol) = when (state) {
-        CheckState.PASSING -> Triple(Color(0xFFE4F4E8), Color(0xFF125E2D), "✓")
-        CheckState.PENDING -> Triple(Color(0xFFE5EEFF), Color(0xFF174C9A), "◷")
-        CheckState.FAILING -> Triple(Color(0xFFFBE6E7), Color(0xFF912428), "×")
-        CheckState.UNKNOWN -> Triple(Color(0xFFECEEF0), Color(0xFF4D5765), "–")
+    val symbol = when (state) {
+        CheckState.PASSING -> "✓"
+        CheckState.PENDING -> "◷"
+        CheckState.FAILING -> "×"
+        CheckState.UNKNOWN -> "–"
     }
+    val paint = checkPaint(state)
     val shape = RoundedCornerShape(metrics(LocalHost.current).badgeRadius.dp)
-    Text("$symbol ${checkLabel(state)}", modifier.clip(shape).background(fill).padding(horizontal = 9.dp, vertical = 5.dp),
-        color = ink, fontWeight = FontWeight.Medium, fontSize = 11.sp)
+    Text("$symbol ${checkLabel(state)}", modifier.clip(shape).background(paint.fill.color)
+        .padding(horizontal = 9.dp, vertical = 5.dp).semantics { contentDescription = checkLabel(state) },
+        color = paint.ink.color, fontWeight = FontWeight.Medium, fontSize = 11.sp)
 }
